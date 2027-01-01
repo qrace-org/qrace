@@ -1,0 +1,591 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Twin - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-56ae02a3.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="twin"><a class="header" href="#twin">Twin</a></h1>
+<p><code>qrace-twin</code> is a digital twin of the whole setup: the Qblox clusters, the SPI racks, the
+wiring and the chip. A program connects to it as to the real instruments, and what it measures is what the physics of
+the chip gives. So a program can be tried without hardware, and a calibration can be checked: what it finds is compared
+with the values the chip was given.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Part of the setup</th><th>In the twin</th></tr>
+</thead>
+<tbody>
+<tr><td>Qblox clusters</td><td>They take what a real one takes, play the programs and measure, each on a local port</td></tr>
+<tr><td>SPI racks</td><td>They keep the currents and voltages that are set, each on a local port</td></tr>
+<tr><td>The wiring</td><td>A file that says which output and input reaches which line of the chip</td></tr>
+<tr><td>The chip</td><td>A file with the true values of its transmons, resonators and couplers</td></tr>
+</tbody>
+</table>
+</div>
+<p>The instruments can also run alone, without a chip, to test what is sent to them: see
+<a href="qblox-cluster.html#the-emulator">a cluster</a> and <a href="spi-rack.html#the-emulator">an SPI rack</a>.</p>
+<p>It is a crate of its own, ported from <a href="https://github.com/tergite/tergite-twin">tergite-twin</a>. It is built from the same
+reading of Qblox’s documentation as qrace-control, so the two can share a misreading.</p>
+<h2 id="start-one"><a class="header" href="#start-one">Start one</a></h2>
+<p>From a shell, with a chip and its wiring:</p>
+<pre><code class="language-sh">cargo run -p qrace-twin -- --chip chip.toml --wiring wiring.toml --port 5025
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--chip FILE</code></td><td>The chip, in TOML, JSON or YAML by its extension.</td></tr>
+<tr><td><code>--wiring FILE</code></td><td>Which output and input reaches which line of the chip.</td></tr>
+<tr><td><code>--cluster NAME</code></td><td>The name the wiring gives the cluster; <code>cluster</code> if left out.</td></tr>
+<tr><td><code>--port PORT</code></td><td>The local port; 0 picks a free one. 5025 if left out.</td></tr>
+<tr><td><code>--module-ports</code></td><td>Also listen on port 25000 plus its slot for each module of the first cluster, for <a href="qblox-cluster.html#the-driver-of-qblox-instruments">the driver of <code>qblox-instruments</code></a>, and <a href="qblox-cluster.html#qblox-scheduler"><code>qblox-scheduler</code></a> on top of it.</td></tr>
+<tr><td><code>--other-cluster NAME=PORT</code></td><td>Another cluster the wiring names, and its local port; 0 picks a free one. May be repeated.</td></tr>
+<tr><td><code>--module [NAME:]SLOT=TYPE</code></td><td>A module, as for <code>qrace-instruments-emulator</code>, of the cluster NAME, or of <code>--cluster</code>’s. Each other slot the wiring names is a QRM-RF if a feedline reaches it, a QCM if a flux line without a mixer does, and a QCM-RF if not.</td></tr>
+<tr><td><code>--idn TEXT</code></td><td>What the cluster answers to <code>*IDN?</code>.</td></tr>
+<tr><td><code>--rack NAME=PORT</code></td><td>The local port of an SPI rack the wiring names, which it must name; a free one if not given. May be repeated, once for each rack.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Each SPI rack the wiring biases a coupler from is emulated on a TCP socket, with an S4g, or a D5a
+for a bias through a resistance, at each address its biases name. A program connects to it as
+<code>socket://127.0.0.1:PORT</code>, which <code>SpiRack::connect</code> takes.</p>
+<p>It prints the addresses it listens on and runs until stopped. A chip or wiring that is refused, or that does
+not match the cluster, ends it with exit code 2 and the reason.</p>
+<p>In Rust, <code>Twin::start(chip, wiring, cluster, &amp;config)</code> starts the twin: the cluster and the racks that the
+wiring needs, and the chip. It gives their <code>Emulators</code>. <code>Twin::new</code> gives the twin, a <code>Link</code>, to
+set on a cluster with <code>ClusterEmulator::set_link</code>, given each rack as an <code>SpiRack</code>: its modules and
+what reads its DACs, an <code>Arc</code> of a <code>TcpRackEmulator</code> or a <code>RackEmulator</code>. <code>Chip::read</code> and
+<code>Wiring::read</code> read the files. <code>Twin::start_clusters</code> and <code>Twin::new_with_clusters</code> take several
+clusters, each a name and a <code>ClusterConfig</code>; <code>Emulators::others</code> holds all but the first.</p>
+<h3 id="from-another-language"><a class="header" href="#from-another-language">From another language</a></h3>
+<p>Every package starts a twin from a typed chip and a typed wiring, on free local ports, and gives the
+address of its cluster and of each SPI rack, which a test connects to as to real ones. Each has
+classes with the attributes of the chip and the wiring below, checked where they are made or read:
+a name that is not an attribute, or a value of the wrong type, never gets as far as a twin. <code>seed</code>
+replaces the chip’s <code>noise_seed</code>, and <code>modules</code> gives a module by slot, as <code>--module</code> does.</p>
+<pre><code class="language-python">from qrace.control.qblox import Cluster
+from qrace.twin import Chip, Twin, Wiring
+
+chip, wiring = Chip.from_file("chip.toml"), Wiring.from_file("wiring.toml")
+with Twin.start(chip, wiring, seed=7) as twin:
+    with Cluster.connect(twin.cluster_address, 5.0) as cluster:
+        ...
+</code></pre>
+<pre><code class="language-go">chip, err := twin.ReadChip("chip.toml")
+wiring, err := twin.ReadWiring("wiring.toml")
+started, err := twin.Start(chip, wiring, twin.Options{Seed: &amp;seed})
+// ...
+defer started.Stop()
+addresses, err := started.Addresses()
+cluster, err := qblox.Connect(ctx, addresses.Cluster, 5*time.Second)
+</code></pre>
+<p>In C, <code>qrace_twin_chip_new</code> and <code>qrace_twin_wiring_new</code> of <code>qrace-twin-ffi</code> make a chip and a
+wiring of structs of their values, and <code>qrace_twin_chip_read</code> and <code>qrace_twin_wiring_read</code> read them
+from text, each checked, into handles, which <code>qrace_twin_start</code> takes with its options in a
+<code>QraceTwinOptions</code>; then <code>qrace_twin_get_addresses</code> and <code>qrace_twin_stop</code>: see
+<a href="c-abi.html#the-twin">the C ABI</a>. In Rust, <code>Twin::start_from_text</code>, or
+<code>Twin::start</code> with a <code>Chip</code> and a <code>Wiring</code>.</p>
+<h2 id="several-clusters"><a class="header" href="#several-clusters">Several clusters</a></h2>
+<p>A wiring may put lines on modules of more than one cluster, each by its own name, and each cluster
+is an emulator of its own, on its own port, with its own modules. Besides <code>cluster</code>, whose name
+<code>--cluster</code> or <code>Options.cluster</code> gives, each is named to the twin: <code>--other-cluster</code> of the command,
+<code>other_clusters</code> of <code>Twin.start</code> in Python (<code>OtherCluster</code>), <code>OtherClusters</code> of the <code>Options</code> in Go
+and of <code>QraceTwinOptions</code> in C, and the option of that name in each other language. A line on a cluster that was not named is refused.</p>
+<pre><code class="language-toml"># The clusters daisy-chained with SYNQ cables, with one 10 MHz reference.
+synq = ["drive", "readout"]
+
+[drives.q0]
+component = "drive"
+slot = 2
+index = 0
+
+[[feedlines]]
+transmons = ["q0"]
+source = { component = "readout", slot = 4, index = 0 }
+sink = { component = "readout", slot = 4, index = 0 }
+</code></pre>
+<p>Qblox documents two things that make clusters play together: a
+<a href="https://docs.qblox.com/en/main/quickstart/installation/cluster/setup.html">shared reference clock</a>,
+fed to the <code>REF in</code> of each, with each cluster’s reference source set to external; and
+<a href="https://docs.qblox.com/en/main/products/architecture/cluster/synq_linq.html">SYNQ</a> cables between
+them, with <code>sync_en</code> set on every participating sequencer, whose program starts with <code>wait_sync</code>. The
+twin models that:</p>
+<ul>
+<li>A cluster is synchronized when <code>synq</code> names it and it was told to take its reference from its
+input: <code>ref: "external"</code> in the hardware configuration of qrace-control, or
+<code>Cluster.set_reference_source</code> with <code>is_internal</code> false. qrace-control’s default is internal.</li>
+<li>A sequencer of a synchronized cluster that was started with <code>sync_en</code> and whose program has a
+<code>wait_sync</code> stays running, without playing, while one with <code>sync_en</code> of any of those clusters is armed
+and not yet started, as <a href="qblox-cluster.html#qblox-scheduler">within one cluster</a>. They then play from one
+start. One that is stopped, or was never armed, holds no one up.</li>
+<li>So every cluster is armed before any is started: one started while another is not yet armed plays on
+its own. <code>Cluster::start</code> of qrace-control arms and starts one cluster, so call <code>arm</code> with each
+cluster’s instructions, then <code>start_all_sequencers</code> on each.</li>
+<li>Every other cluster plays on its own, as soon as it is asked anything: one <code>synq</code> does not name, one on
+its own clock, or one with no started sequencer that has <code>sync_en</code> and a <code>wait_sync</code>. Its run is one of its own, which
+starts the chip in its ground state: on real instruments, such clusters start milliseconds apart, at
+an offset no one knows, by when what one of them drove has relaxed. An input of one hears nothing of
+what another plays. An offset that one holds on a flux line parks its coupler in every run.</li>
+</ul>
+<p>No trigger passes between clusters: a sequencer plays on a condition of the results of its own
+cluster only. An external trigger into <code>TRIG in</code> is not emulated.</p>
+<h2 id="the-chip"><a class="header" href="#the-chip">The chip</a></h2>
+<pre><code class="language-toml"># so that each run reads the same
+noise_seed = 7
+
+[transmons.q0]
+frequency = 4.8e9
+anharmonicity = -230e6
+rabi_frequency = 25e6
+t1 = 60e-6
+t2 = 50e-6
+
+[resonators.q0]
+frequency = 6.5e9
+dispersive_shift = -1e6
+bare_frequency = 6.502e9
+critical_amplitude = 0.5
+internal_quality = 1e6
+coupling_quality = 2e4
+</code></pre>
+<p>A chip of two transmons, q0 as above and q1 like it, has a coupler between them:</p>
+<pre><code class="language-toml">[couplers.c01]
+transmons = ["q0", "q1"]
+max_frequency = 7e9
+anharmonicity = -100e6
+couplings = [80e6, 80e6]
+t1 = 20e-6
+t2 = 20e-6
+flux_offset = 0.2
+flux_per_current = 20.0
+flux_per_amplitude = 0.25
+</code></pre>
+<p>Frequencies are in Hz and times in seconds. Each transmon has a resonator of its name, and each
+coupler is between two transmons of the chip. A misspelt or
+missing value is refused, and so is a value out of its range.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Value</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>frequency</code> of a transmon</td><td>Of its transition from |0⟩ to |1⟩.</td></tr>
+<tr><td><code>anharmonicity</code></td><td>Of |1⟩ to |2⟩ less that of |0⟩ to |1⟩; negative for a transmon.</td></tr>
+<tr><td><code>rabi_frequency</code></td><td>Of a resonant drive of amplitude 1 at the chip: a square pulse of amplitude a and duration d turns the transmon by 2 × <code>rabi_frequency</code> × a × d half turns.</td></tr>
+<tr><td><code>t1</code>, <code>t2</code></td><td>Its relaxation and dephasing times; <code>t2</code> is at most twice <code>t1</code>.</td></tr>
+<tr><td><code>phase_direction</code></td><td><code>"ahead"</code> or <code>"behind"</code>, the default: which way a phase shift of the NCO turns the carrier at the transmon. See <a href="#the-direction-of-a-phase">below</a>.</td></tr>
+<tr><td><code>frequency_drift</code></td><td>How far its frequency wanders, in Hz over the square root of a second, 0, the default, if it stays: as a run starts, its frequency takes a step of a random walk of that standard deviation times the square root of how long the chip played since the last step, in seconds. A seeded twin takes the same walk. Its cells are made again when it moves, so a run after a step starts without what the twin kept of the last.</td></tr>
+<tr><td><code>residual_population</code></td><td>The population of |1⟩ it relaxes to, as its bath excites it, from 0, the default, up to 0.5. Its bath then raises it at p/<code>t1</code> and lowers it at (1 - p)/<code>t1</code>, so it still relaxes in <code>t1</code>, and each level rests at p/(1 - p) of the one below: a run starts it there, and a wait between shots leaves it there.</td></tr>
+<tr><td><code>frequency</code> of a resonator</td><td>Of its dip with its transmon in |0⟩, at a weak readout.</td></tr>
+<tr><td><code>dispersive_shift</code></td><td>How far the dip moves with the transmon in |1⟩; twice that in |2⟩.</td></tr>
+<tr><td><code>bare_frequency</code>, <code>critical_amplitude</code></td><td>Where the dip goes at a strong readout, and the amplitude at the chip that takes it half way.</td></tr>
+<tr><td><code>internal_quality</code>, <code>coupling_quality</code></td><td>Its quality factors.</td></tr>
+<tr><td><code>noise_seed</code></td><td>Decides which level each reading finds and the noise on it: twins of one seed read the same runs the same, and each run draws anew, as on a chip. Without one, each twin draws differently.</td></tr>
+<tr><td><code>flux_phase_bins</code></td><td>How many bins a turn of a flux pulse’s carrier phase is rounded to, from 4 to 2²⁰; exact if left out. A CZ whose phase runs on from shot to shot is then played once for each bin, as one superoperator of the cell, so a program of many CZs costs about 15 ms a shot on a first run, not 100. At 64, a CZ benchmark’s populations are off by about 1e-3; at 256, by less. The phase between two drive lines of a cell whose coupler plays, which runs on from shot to shot as their frequencies differ, is rounded to as many bins, so that a stretch between readings is played once for each bin of it; a line’s pulses keep their phases against each other. At 64, 20 CZs with barriers then take 12 ms a shot on a first run, not 17. A cell of more than 24 states keeps its phases.</td></tr>
+<tr><td><code>static_zz</code></td><td>Whether two driven transmons are played together with the parked coupler between them, which gives them its static ZZ; <code>true</code> if left out. Turn it off for a chip of more than three transmons driven at once in a chain.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A coupler is a transmon of a SQUID: its frequency from |0⟩ to |1⟩ is
+<code>(max_frequency - anharmonicity) * (cos²(πΦ) + asymmetry² sin²(πΦ))^¼ + anharmonicity</code> at a flux Φ in
+flux quanta.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Value of a coupler</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>transmons</code>, <code>couplings</code></td><td>The two transmons it couples, and its exchange coupling to each, in Hz.</td></tr>
+<tr><td><code>direct_coupling</code></td><td>The exchange coupling between its transmons themselves, through their capacitance, in Hz, 0 if left out. Through the coupler they couple by about <code>g₁g₂/Δ</code> with the opposite sign when it is above them, so a chip sets it to cancel their ZZ where the coupler idles; without it, their ZZ only falls as the coupler is parked farther.</td></tr>
+<tr><td><code>max_frequency</code>, <code>anharmonicity</code>, <code>asymmetry</code></td><td>Its frequency at zero flux, its anharmonicity, and the asymmetry of its SQUID, 0 if left out.</td></tr>
+<tr><td><code>t1</code>, <code>t2</code></td><td>Its relaxation and dephasing times, given together, or neither, for a coupler that does not decay.</td></tr>
+<tr><td><code>flux_offset</code></td><td>Its flux with no current and no pulse. The values of its transmons and resonators are as it leaves them there.</td></tr>
+<tr><td><code>flux_per_current</code></td><td>The flux of an ampere through its bias.</td></tr>
+<tr><td><code>flux_per_amplitude</code></td><td>The flux of an amplitude of 1 at the chip on its flux line.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-wiring"><a class="header" href="#the-wiring">The wiring</a></h2>
+<pre><code class="language-toml">[drives.q0]
+component = "cluster"
+slot = 2
+index = 0
+
+[[feedlines]]
+transmons = ["q0"]
+source = { component = "cluster", slot = 4, index = 0, gain = -20 }
+sink = { component = "cluster", slot = 4, index = 0 }
+delay = 100
+noise = 1e-3
+</code></pre>
+<p>A connector is an RF output or input of a module: <code>component</code> is the name of its cluster, <code>slot</code> the module’s,
+<code>index</code> the output or input, and <code>gain</code> the cable’s in dB, 0 if left out. A drive takes an output to a
+transmon’s drive line. A feedline takes an output past its transmons’ resonators to an input, <code>delay</code>
+nanoseconds later, with <code>noise</code> the standard deviation of the I, and of the Q, that the input averages
+over a microsecond, before the module’s attenuation.</p>
+<pre><code class="language-toml">[fluxes.c01]
+port = { component = "cluster", slot = 6, index = 0 }
+
+[biases.c01]
+component = "spi"
+module = 1
+dac = 0
+</code></pre>
+<p>A flux line takes an output to a coupler. On a QCM, a baseband output, the flux follows its
+voltage. On a QCM-RF it takes a <code>mixer_frequency</code>, of the local oscillator of a mixer that brings the
+output down: the coupler sees half the amplitude, at the difference of the frequencies. A bias takes
+an output of an SPI rack to a coupler: <code>component</code> is the rack’s name, <code>module</code> the module’s address
+and <code>dac</code> the output. On an S4g its current is the coupler’s; on a D5a, given a <code>resistance</code> in ohms,
+its voltage over that.</p>
+<pre><code class="language-toml">[[crosstalk]]
+line = "q0"
+transmon = "q1"
+gain = 0.05
+phase = 30
+</code></pre>
+<p>A crosstalk takes what a transmon’s drive line plays to another transmon as well: at <code>gain</code> times the
+amplitude it has at its own transmon, its carrier <code>phase</code> degrees ahead, 0 if left out. The
+transmon it reaches is then played with the line’s, as a driven one.</p>
+<p>The wiring is written apart from the hardware configuration of the compiler, which the twin never reads: a
+hardware configuration that names the wrong output then drives the wrong line, as in the lab. It is checked
+against the chip and the instruments: every transmon and coupler it names is on the chip, every
+connector is an output or input of a module in its slot, from 1 to 20, of a cluster of the twin, that
+can play it, <code>synq</code> names two or more clusters of the twin, every line has
+an output of its own, every bias is an output of its own of a module of its rack, at an address from 1
+to 15, a transmon hangs on one feedline at most, an input takes one, and every value is a number. A
+pair of transmons has one coupler, and a coupler’s <code>transmons</code> and <code>couplings</code> are two each.</p>
+<h2 id="a-run"><a class="header" href="#a-run">A run</a></h2>
+<p>Each run starts the chip in its ground state, its couplers at the currents of their biases and the offsets of their flux
+lines as the run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
+as their status, and <a href="#several-clusters">synchronized sequencers</a> once all they wait for are started.</p>
+<ul>
+<li><strong>A reading.</strong> Each acquisition on a feedline’s input reads the transmons on it that its tones probe,
+the earliest first across the cluster. A tone probes a transmon when its resonator passes the tone
+differently, by more than 10⁻³ of the tone, in some two of its levels: a tone far from its dips
+leaves it unmeasured and played on. What their lines carried since their last reading is played on
+the transmons read and those of their cell, and one dressed state of the cell is drawn from its
+populations: the levels the reading finds. The shot is left as a projective measurement leaves it:
+the cell’s density matrix is projected onto the dressed states in which the transmons read are in
+the levels found, and renormalised. The others keep their coherences, among themselves and with
+the transmons read: a transmon read later, on the same feedline or another, keeps its correlation
+with those read before, so the two qubits of a Bell pair read one after the other read alike, as
+they do read together, and a superposition of a transmon not read outlasts the reading. The
+projection is onto dressed states, of the cell’s Hamiltonian, as the draw is: what it leaves does
+not move between them as the cell idles, and the chance of the levels found is what it keeps of the
+populations. A coupler is not read, but is left in its level in the state drawn: what it would
+keep of coherences is of the order of its small excitation, and would cost the stretch after the
+reading a play for each operator it adds.</li>
+<li><strong>A cell</strong> is what is played together: a transmon alone, or transmons that a coupler joins. A
+coupler whose flux line plays in the run joins its transmons, and is a mode of their cell; a parked
+coupler between two transmons that are both driven in the run joins them too, by its static ZZ. A
+cell has at most five modes and three transmons: it keeps three excitations in all. What a run joins is known as far as the run has been played; a run of
+conditionals that joins more later plays its cells again from its start.</li>
+<li><strong>A transmon</strong> has three levels, in a frame that turns at its frequency. A drive turns it, at the
+amplitude that reaches the chip, by the Lindblad equation with its relaxation and dephasing; so does
+the time between drives. Nothing resets it: too short a wait between shots leaves it excited. Its
+frequency and anharmonicity are its own at its couplers’ flux offsets; a bias current, or the offset of a
+flux line’s output, moves them.</li>
+<li><strong>A coupler</strong> follows its flux: its offset, what the current of its bias and the offset of the output
+on its flux line add, and its flux line’s signal at each moment, carrier and all. Between its
+transmons it exchanges excitations with each, so that a flux pulse at the frequency between two states of the pair, such as |11⟩ and |20⟩, swaps
+them: the pulse of a CZ.</li>
+<li><strong>Pulses that overlap</strong>, on one line or on lines of one cell, and flux pulses are played together in
+steps of at most an eighth of a nanosecond, and short enough for 128 to a period of each carrier in
+the cell’s frame, with the cell’s loss applied each nanosecond. A drive tone alone is played exactly in
+a cell of up to ten states, and a nanosecond at a time in a larger one.</li>
+<li><strong>A feedline</strong> gives back what its source sent, <code>delay</code> later, times each of its resonators’
+transmission at the level drawn, plus its noise. A resonator’s transmission is a hanger’s: a dip at its
+frequency, moved by <code>dispersive_shift</code> for each level of its transmon and pulled towards its bare
+frequency by a strong tone. A bias that moves its transmon moves its dip, and so does a parked coupler
+near it.</li>
+</ul>
+<h3 id="the-direction-of-a-phase"><a class="header" href="#the-direction-of-a-phase">The direction of a phase</a></h3>
+<p>A phase set on the NCO, by <code>set_ph</code>, <code>set_ph_delta</code> or the sequencer’s phase offset, turns the carrier at
+the transmon ahead, as Qblox documents, with <code>phase_direction = "ahead"</code>, and behind with <code>"behind"</code>, which
+is what the <code>Rz</code> of qblox-scheduler needs. A chip may show either, by which side of its frequency the local
+oscillator sits. A phase the NCO accumulates by its frequency turns it the same way under both.</p>
+<h3 id="what-it-does-not-do-yet"><a class="header" href="#what-it-does-not-do-yet">What it does not do yet</a></h3>
+<ul>
+<li>A stretch between two readings is played once on each operator |k⟩⟨l| of dressed states that the
+state the reading before it leaves holds, and kept: played again on that operator, it leaves what it
+left then without being played, and on a density matrix, the sum of what it does to its elements. A
+phase common to its drives only turns what it leaves, and is taken off what is kept. The wait before
+its first pulse is played apart from its pulses. Of what a reading or a wait leaves, a shot goes on
+from the states coherent with one drawn from its populations, by more than 10⁻⁵: over the shots the
+same ensemble, and one state when there is no superposition. After a wait between shots that state
+is most often the ground state. The repetitions of a program that plays its pulses alike each shot,
+as one that resets its NCOs does, then cost a play for each state they start from: one or two for a
+transmon, more for a coupled pair, and three for each superposition of two states. A run played
+again draws anew, so a shot is played again unless its pulses start from a state they were played
+on the first time. A drive’s or flux line’s phase turns from shot to shot, so a stretch with pulses on a
+cell of two transmons and a coupler that plays is worked out each shot: a CZ chevron takes three to
+seven times as long a shot as a single transmon’s measurements. Stepped pulses, a flux pulse or drives that
+overlap, are stepped through sample by sample until a sample has played 64 times alike but for its
+phases. From then on, a sample of a flux pulse alone is taken as a function of its carrier’s phase at
+its start, and one of two drives as a function of the second’s phase against the first’s, the cell
+turned by the first’s: its Fourier sum over 16 to 512 evenly spaced phases, the most it needs to be
+within 1e-10 of stepping through it halfway between them, entry by entry. A CZ of 376 ns then plays
+in about 8 ms where stepping took 160. A sample of more pulses is stepped through each time.</li>
+<li>An input that counts triggers on a feedline’s input reads its transmons as an acquisition does.</li>
+<li>A chip the twin cannot play, such as a cell of more than three transmons, is an error of the run in
+the cluster’s error queue, so that waiting for the run fails, and its feedline’s input hears nothing.</li>
+<li>A cell keeps three excitations: three of its transmons excited at once leak to none of their second
+levels.</li>
+</ul>
+<h2 id="how-it-is-checked"><a class="header" href="#how-it-is-checked">How it is checked</a></h2>
+<ul>
+<li><code>tests/reference/twin_chip.py</code> writes what tergite-twin’s chip gives for a resonator’s transmission and
+for a transmon’s populations after drives and waits; the twin gives the same, to 1e-9.</li>
+<li>Resonator spectroscopy, qubit spectroscopy, a Rabi oscillation, a Ramsey fringe on a detuned frame, a
+phase shift under each <code>phase_direction</code>, and a T1 decay are OpenQASM 3 programs that qrace-control compiles
+and runs on the twin; each finds the value the chip was given. They are in
+<code>crates/twin/twin/tests/measurements.rs</code>, with the chip, wiring and configurations they use.</li>
+<li><code>tests/reference/twin_cluster.py</code> runs a Rabi oscillation, a T1 decay and a Ramsey fringe, as qrace-control
+compiles them, on tergite-twin’s own cluster. Read on the twin, every point is the same within the noise of
+its 4000 shots, once one difference is taken out: tergite-twin’s readings are about 0.1% lower, as its
+cluster writes them on a scale of 2047 and a driver reads them on one of 2048.</li>
+<li><code>tests/reference/coupler_chip.py</code> writes what tergite-twin’s chip gives for a coupler: its frequency,
+the pair it parks, the transmons and resonators its current moves, and the populations of the pair
+after drives and flux pulses. The twin gives the same: the populations to 5e-5, as tergite-twin steps
+a flux pulse more coarsely.</li>
+<li>A coupler spectroscopy, a qubit spectroscopy at three currents of the SPI rack, and a slice of a CZ
+chevron are in <code>crates/twin/twin/tests/couplers.rs</code>; each finds what tergite-twin’s chip gives.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/datasets.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/python.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/datasets.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/python.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

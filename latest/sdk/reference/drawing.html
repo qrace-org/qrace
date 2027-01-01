@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -305,7 +305,7 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 <line x1="45.2" y1="123.5" x2="233.2" y2="123.5" stroke="#666666" stroke-width="1" />
 <line x1="54.2" y1="128" x2="60.2" y2="116" stroke="#666666" stroke-width="1" />
 <text x="57.2" y="113.85" font-size="11" fill="#666666" text-anchor="middle">2</text>
-<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="73.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="87.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="127.2" y1="34" x2="127.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <circle cx="127.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
@@ -345,13 +345,27 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 <tr><td>A grey box with a dial</td><td>A measurement. The double line goes down to the register and ends in an arrow, and the number under it is the bit</td></tr>
 <tr><td>A grey box, <code>|0⟩</code></td><td>A reset</td></tr>
 <tr><td>A dashed line down the qubits</td><td>A barrier</td></tr>
-<tr><td>A box, <code>Delay(100ns)</code></td><td>A delay, on each qubit it is on</td></tr>
+<tr><td>A grey box, <code>Delay(100ns)</code></td><td>A delay, on each qubit it is on</td></tr>
 <tr><td>Grey boxes, <code>If c[0]</code>, <code>Else</code> and <code>End</code></td><td>An <code>if</code> on what is measured. A dot is on each register it reads</td></tr>
 <tr><td><code>global phase: π/4</code></td><td>A phase of the whole circuit, above the drawing</td></tr>
 </tbody>
 </table>
 </div>
 <p>Angles, conditions, and gates under modifiers, are written as in the text drawing.</p>
+<p>The colour of a gate says its kind, which its label says too:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Colour</th><th>Gates</th></tr>
+</thead>
+<tbody>
+<tr><td>Red</td><td><code>h</code></td></tr>
+<tr><td>Blue</td><td><code>x</code>, <code>y</code>, <code>z</code>, <code>id</code>, and a swap</td></tr>
+<tr><td>Green</td><td>Turns about the z axis: <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>p</code>, <code>rz</code></td></tr>
+<tr><td>Orange</td><td>Any other, as <code>sx</code>, <code>rx</code>, <code>ry</code> and <code>U</code></td></tr>
+</tbody>
+</table>
+</div>
 <h3 id="options-1"><a class="header" href="#options-1">Options</a></h3>
 <div class="table-wrapper">
 <table>
@@ -360,13 +374,14 @@ let svg = draw_svg(&amp;circuit, &amp;SvgOptions::default())?;
 </thead>
 <tbody>
 <tr><td><code>fold</code></td><td><code>Some(25)</code></td><td>The most columns of the circuit a row has. <code>None</code> for one row as long as the circuit</td></tr>
+<tr><td><code>width</code></td><td><code>None</code></td><td>The most units a row is wide, before the drawing is scaled. A row has one column at least. <code>None</code> for rows as wide as their columns</td></tr>
 <tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the drawing is shown at</td></tr>
 <tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for dark lines on white, <code>Theme::Dark</code> for light lines on near black</td></tr>
 </tbody>
 </table>
 </div>
-<p>A circuit of more columns than the fold goes on in a row below, as the text drawing goes on below. Each wire of
-a row that goes on ends with <code>»</code>, and each wire of the row that follows starts with <code>«</code>.</p>
+<p>A circuit of more columns than the fold, or wider than the <code>width</code>, goes on in a row below, as the text drawing does. Each
+wire of a row that goes on ends with <code>»</code>, and each wire of the row that follows starts with <code>«</code>.</p>
 <svg xmlns="http://www.w3.org/2000/svg" width="326.8" height="320" viewbox="0 0 326.8 320" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
 <rect width="326.8" height="320" fill="#ffffff" />
 <text x="51.2" y="38.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
@@ -375,16 +390,16 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <line x1="59.2" y1="78" x2="300.8" y2="78" stroke="#191919" stroke-width="1" />
 <text x="306.4" y="38.9" font-size="14" fill="#666666" text-anchor="start">»</text>
 <text x="306.4" y="82.9" font-size="14" fill="#666666" text-anchor="start">»</text>
-<rect x="87.2" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="87.2" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="101.2" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="141.2" y1="34" x2="141.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <circle cx="141.2" cy="34" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
 <circle cx="141.2" cy="78" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="132.2" y1="78" x2="150.2" y2="78" stroke="#257de0" stroke-width="1.5" />
 <line x1="141.2" y1="69" x2="141.2" y2="87" stroke="#257de0" stroke-width="1.5" />
-<rect x="167.2" y="64" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="167.2" y="64" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="204.6" y="82.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="190.6" y="20" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="190.6" y="20" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="204.6" y="38.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <text x="51.2" y="142.9" font-size="14" fill="#191919" text-anchor="end">q_0</text>
 <line x1="59.2" y1="138" x2="300.8" y2="138" stroke="#191919" stroke-width="1" />
@@ -399,9 +414,9 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <circle cx="101.2" cy="182" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="92.2" y1="182" x2="110.2" y2="182" stroke="#257de0" stroke-width="1.5" />
 <line x1="101.2" y1="173" x2="101.2" y2="191" stroke="#257de0" stroke-width="1.5" />
-<rect x="127.2" y="168" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="127.2" y="168" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="164.6" y="186.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="150.6" y="124" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="150.6" y="124" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="164.6" y="142.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="228" y1="138" x2="228" y2="182" stroke="#257de0" stroke-width="1.5" />
 <circle cx="228" cy="138" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
@@ -414,16 +429,16 @@ a row that goes on ends with <code>»</code>, and each wire of the row that foll
 <line x1="59.2" y1="286" x2="300.8" y2="286" stroke="#191919" stroke-width="1" />
 <text x="12" y="246.9" font-size="14" fill="#666666" text-anchor="start">«</text>
 <text x="12" y="290.9" font-size="14" fill="#666666" text-anchor="start">«</text>
-<rect x="87.2" y="272" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="87.2" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="124.6" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
-<rect x="110.6" y="228" width="28" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="110.6" y="228" width="28" height="28" rx="3" fill="#f6d3df" stroke="#821744" stroke-width="1" />
 <text x="124.6" y="246.9" font-size="14" fill="#191919" text-anchor="middle">H</text>
 <line x1="188" y1="242" x2="188" y2="286" stroke="#257de0" stroke-width="1.5" />
 <circle cx="188" cy="242" r="4" fill="#257de0" stroke="#257de0" stroke-width="1.5" />
 <circle cx="188" cy="286" r="9" fill="#ffffff" stroke="#257de0" stroke-width="1.5" />
 <line x1="179" y1="286" x2="197" y2="286" stroke="#257de0" stroke-width="1.5" />
 <line x1="188" y1="277" x2="188" y2="295" stroke="#257de0" stroke-width="1.5" />
-<rect x="214" y="272" width="74.8" height="28" rx="3" fill="#cce3fd" stroke="#257de0" stroke-width="1" />
+<rect x="214" y="272" width="74.8" height="28" rx="3" fill="#fbe6c6" stroke="#c67a10" stroke-width="1" />
 <text x="251.4" y="290.9" font-size="14" fill="#191919" text-anchor="middle">Rx(0.5)</text>
 </svg>
 <p><code>scale</code> changes the <code>width</code> and the <code>height</code> of the drawing only. Its <code>viewBox</code> and all that is in it stay as
@@ -554,9 +569,58 @@ with its axis and no bar.</p>
 <tbody>
 <tr><td><code>scale</code></td><td><code>1.0</code></td><td>How many times its own size the chart is shown at</td></tr>
 <tr><td><code>theme</code></td><td><code>Theme::Light</code></td><td><code>Theme::Light</code> for a white chart, <code>Theme::Dark</code> for one of near black</td></tr>
+<tr><td><code>should_show_probabilities</code></td><td><code>false</code></td><td>Whether a bar is as high as the part of the shots that had its key, and not as their count</td></tr>
 </tbody>
 </table>
 </div>
+<h3 id="several-runs"><a class="header" href="#several-runs">Several runs</a></h3>
+<p><code>draw_histogram_of_runs_svg</code> draws 1 to 4 runs in one chart, to compare them. Each key has a bar of each run, in the
+colour that the name of the run has above the chart. Runs of different numbers of shots compare by their probabilities:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace::{HistogramOptions, draw_histogram_of_runs_svg};
+
+let mut options = HistogramOptions::default();
+options.should_show_probabilities = true;
+let svg = draw_histogram_of_runs_svg(&amp;[("ideal", &amp;ideal.counts), ("noisy", &amp;noisy.counts)], &amp;options)?;
+<span class="boring">}</span></code></pre>
+<svg xmlns="http://www.w3.org/2000/svg" width="449.8" height="281" viewbox="0 0 449.8 281" font-family="ui-monospace, Menlo, Consolas, DejaVu Sans Mono, monospace">
+<rect width="449.8" height="281" fill="#ffffff" />
+<path d="M 12 22.5 L 12 16.5 Q 12 12.5 16 12.5 L 18 12.5 Q 22 12.5 22 16.5 L 22 22.5 Z" fill="#257de0" />
+<text x="28" y="21.35" font-size="11" fill="#191919" text-anchor="start">ideal</text>
+<path d="M 77 22.5 L 77 16.5 Q 77 12.5 81 12.5 L 83 12.5 Q 87 12.5 87 16.5 L 87 22.5 Z" fill="#c67a10" />
+<text x="93" y="21.35" font-size="11" fill="#191919" text-anchor="start">noisy</text>
+<line x1="37.8" y1="252" x2="437.8" y2="252" stroke="#c2c2c2" stroke-width="1" />
+<text x="31.8" y="255.85" font-size="11" fill="#666666" text-anchor="end">0</text>
+<line x1="37.8" y1="212.94" x2="437.8" y2="212.94" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="216.79" font-size="11" fill="#666666" text-anchor="end">0.1</text>
+<line x1="37.8" y1="173.88" x2="437.8" y2="173.88" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="177.72" font-size="11" fill="#666666" text-anchor="end">0.2</text>
+<line x1="37.8" y1="134.81" x2="437.8" y2="134.81" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="138.66" font-size="11" fill="#666666" text-anchor="end">0.3</text>
+<line x1="37.8" y1="95.75" x2="437.8" y2="95.75" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="99.6" font-size="11" fill="#666666" text-anchor="end">0.4</text>
+<line x1="37.8" y1="56.69" x2="437.8" y2="56.69" stroke="#e7e7e7" stroke-width="1" />
+<text x="31.8" y="60.54" font-size="11" fill="#666666" text-anchor="end">0.5</text>
+<path d="M 56.8 252 L 56.8 56 Q 56.8 52 60.8 52 L 76.8 52 Q 80.8 52 80.8 56 L 80.8 252 Z" fill="#257de0"><title>ideal, 00: 0.512</title></path>
+<path d="M 356.8 252 L 356.8 65.38 Q 356.8 61.38 360.8 61.38 L 376.8 61.38 Q 380.8 61.38 380.8 65.38 L 380.8 252 Z" fill="#257de0"><title>ideal, 11: 0.488</title></path>
+<path d="M 94.8 252 L 94.8 75.53 Q 94.8 71.53 98.8 71.53 L 114.8 71.53 Q 118.8 71.53 118.8 75.53 L 118.8 252 Z" fill="#c67a10"><title>noisy, 00: 0.462</title></path>
+<path d="M 194.8 252 L 194.8 245.06 Q 194.8 241.06 198.8 241.06 L 214.8 241.06 Q 218.8 241.06 218.8 245.06 L 218.8 252 Z" fill="#c67a10"><title>noisy, 01: 0.028</title></path>
+<path d="M 294.8 252 L 294.8 241.16 Q 294.8 237.16 298.8 237.16 L 314.8 237.16 Q 318.8 237.16 318.8 241.16 L 318.8 252 Z" fill="#c67a10"><title>noisy, 10: 0.038</title></path>
+<path d="M 394.8 252 L 394.8 71.63 Q 394.8 67.63 398.8 67.63 L 414.8 67.63 Q 418.8 67.63 418.8 71.63 L 418.8 252 Z" fill="#c67a10"><title>noisy, 11: 0.472</title></path>
+<text x="68.8" y="44.35" font-size="11" fill="#191919" text-anchor="middle">0.512</text>
+<text x="168.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="268.8" y="244.35" font-size="11" fill="#191919" text-anchor="middle">0.000</text>
+<text x="368.8" y="53.73" font-size="11" fill="#191919" text-anchor="middle">0.488</text>
+<text x="106.8" y="63.88" font-size="11" fill="#191919" text-anchor="middle">0.462</text>
+<text x="206.8" y="233.41" font-size="11" fill="#191919" text-anchor="middle">0.028</text>
+<text x="306.8" y="229.51" font-size="11" fill="#191919" text-anchor="middle">0.038</text>
+<text x="406.8" y="59.98" font-size="11" fill="#191919" text-anchor="middle">0.472</text>
+<text x="87.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">00</text>
+<text x="187.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">01</text>
+<text x="287.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">10</text>
+<text x="387.8" y="267.35" font-size="11" fill="#666666" text-anchor="middle">11</text>
+</svg>
 <h3 id="many-keys"><a class="header" href="#many-keys">Many keys</a></h3>
 <p>A chart of many keys is wider, and none of its keys is left out. Each bar of a few has 48 units of room. More
 bars have less each, down to 16, and beyond 30 bars the chart is 16 units wider for each: 64 keys are 1,024
@@ -714,9 +778,9 @@ high a bar is.</p>
 <li>A register of bits is always drawn as one line.</li>
 <li>A gate the program defines is drawn as the gates it is made of.</li>
 <li>A barrier on qubits that are not neighbours leaves the qubits between them free.</li>
-<li>The SVG drawing has one colour for every gate, writes a name as <code>q_0</code> and not with its number set low, and
-draws <code>cz</code> as a <code>Z</code> with a control.</li>
-<li>A histogram has counts and not probabilities, of one run, and is as wide as its keys need.</li>
+<li>The SVG drawing has a colour for each kind of gate and not for each gate, writes a name as <code>q_0</code> and not with its
+number set low, and draws <code>cz</code> as a <code>Z</code> with a control.</li>
+<li>A histogram is as wide as its keys need, and has the values in the order of their bits.</li>
 </ul>
 
                     </main>

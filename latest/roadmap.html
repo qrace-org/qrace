@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-56ae02a3.js"></script>
@@ -184,52 +184,31 @@
 <p>What is left to do in all of qrace. The commit that finishes an item deletes it here, and one that finds or leaves a gap adds
 it. How the parts work today is in the design of each: <a href="sdk/design.html">SDK</a>,
 <a href="control/design.html">control</a>, <a href="tuner/design.html">tuner</a>.</p>
-<h2 id="where-the-packages-stand"><a class="header" href="#where-the-packages-stand">Where the packages stand</a></h2>
-<div class="table-wrapper">
-<table>
-<thead>
-<tr><th>Packages</th><th>Made and tested</th><th>Not yet</th></tr>
-</thead>
-<tbody>
-<tr><td>Every language</td><td>Linux on x86_64</td><td>JavaScript’s on npm</td></tr>
-<tr><td>Python, C++, Ruby</td><td>Linux on arm64 and macOS on Apple silicon, by each release</td><td></td></tr>
-<tr><td>JavaScript, Java, C#, Go, Swift, Dart</td><td>Built for both by each release</td><td>Tested there by CI</td></tr>
-<tr><td>R</td><td>Built for Linux on arm64</td><td>macOS</td></tr>
-</tbody>
-</table>
-</div>
 <h2 id="1-after-the-first-release"><a class="header" href="#1-after-the-first-release">1. After the first release</a></h2>
 <ul>
 <li>JavaScript’s packages on npm, as <a href="contributing/index.html#registries-of-the-other-languages">the other languages’ are on their registries</a>.</li>
 </ul>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
-<li>Test every language’s packages on macOS and on Linux on arm64 in CI. Swift needs Swift 6.2 on the Mac.</li>
-<li>R: a package on macOS.</li>
-<li>Dart: a build hook, so that <code>dart build</code> puts the libraries beside a program, and a trial in a Flutter app.</li>
+<li>Dart: Flutter apps for macOS, where Flutter keeps the libraries as frameworks.</li>
 <li>Linux with musl, as Alpine has.</li>
 <li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
 <code>qrace_control_operation_loop</code> does.</li>
 </ul>
 <h2 id="3-the-sdk"><a class="header" href="#3-the-sdk">3. The SDK</a></h2>
 <ul>
-<li>An alias (<code>let</code>) that joins bits a block declares with bits declared outside every block.</li>
-<li>Durations in <code>dt</code>, <code>stretch</code>, <code>durationof</code>, and a gate or a <code>box</code> with a duration, which depend on the device.</li>
+<li>Durations in <code>dt</code>, <code>stretch</code> and <code>durationof</code>, which depend on the device, but for those of a gate or a <code>box</code>.</li>
 <li>Integers of more than 64 bits.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
 <li>Windows, then phones. Nothing is built for either.</li>
-<li><code>qrace tuner</code>, a command that calibrates a chip from a terminal.</li>
-<li>The logo in the terminal, where <code>qrace</code> says what it can do.</li>
 </ul>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
 <li>A language server for OpenQASM 3, for editors, and drawings in notebooks.</li>
-<li>An SVG drawing with a colour for each kind of gate, folded to the width of a page.</li>
-<li>Several runs side by side in one histogram, and probabilities in place of counts.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -239,22 +218,18 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 yet: the QRC, the QSM and optical modulators.</li>
 <li>A <code>ConditionalOperation</code> on a result acquired outside the loop it is in, a result to play on that is acquired in a
 conditional, and a loop in a conditional.</li>
-<li>A configuration file for the settings of an SPI rack. For now a program sets its rack itself.</li>
 <li>A condition that is none of the six operators a cluster takes on a set of results, such as <code>a &amp;&amp; !b</code>.</li>
 <li>The QTM in the emulator, which needs times finer than a nanosecond and an input that turns volts into triggers.</li>
-<li>The mixer corrections of a sequencer and the offsets of a module’s outputs, which the emulator keeps and does not play.</li>
-<li>Repetitions the twin works out once. Each shot costs bookkeeping in proportion to its samples: one chip’s chain to
-<code>ramsey_correction</code> takes 185 s at 1024 shots and 37 s at 200.</li>
+<li>Mixers in the twin that are not ideal, for the corrections of a sequencer and the offsets of an RF output to make up for.</li>
 <li>Other controllers with a published protocol and no private package. QICK fits, through a server on the board. Presto would
 if IMP published its protocol. Tabor Proteus does not: it has no phase or frequency set per pulse.</li>
 </ul>
 <h3 id="the-tuner"><a class="header" href="#the-tuner">The tuner</a></h3>
 <ul>
-<li>A search over <code>cz_parametrization</code>’s currents, so that a broad sweep costs little more than one current.</li>
-<li><code>coupler_dc_spectroscopy</code> stores no curve for about one coupler in nine swept over ±3 mA with its qubits’ pull, and one in
-six if their peaks are off by up to two steps. A sweep that follows the qubit would pull more and keep to the crossings.</li>
+<li><code>coupler_dc_spectroscopy</code> stores no curve for about one coupler in 17 swept over ±3 mA with its qubits’ pull, and one in
+11 if their peaks are off by up to two steps.</li>
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
-one in 3000 swept over ±3 mA, and one in 200 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
+one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
 <li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>

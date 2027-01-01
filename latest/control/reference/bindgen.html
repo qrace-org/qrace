@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -617,7 +617,7 @@ tryCatch(qrace_control_qasm_parse("qubit q;\n\n  \u00a4"), control_error = funct
 })
 </code></pre>
 <h3 id="dart"><a class="header" href="#dart">Dart</a></h3>
-<p>For Dart 3.8 or later, over <code>dart:ffi</code> and with no other package: <code>api.dart</code>, a function for each of the C ABI, and
+<p>For Dart 3.10 or later, over <code>dart:ffi</code> and with no other package: <code>api.dart</code>, a function for each of the C ABI, and
 beside it the enums, structs and handles, which it exports. It stands under <code>lib/src/generated/&lt;name&gt;</code> of the wrapper’s
 package, in whose <code>lib/src/library.dart</code> there must be a function <code>openLibrary(String name)</code> that finds the shared
 library and gives its <code>DynamicLibrary</code>: each isolate asks for it. A handle is freed by a <code>NativeFinalizer</code>, or by

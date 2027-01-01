@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -303,7 +303,7 @@ cluster’s instructions, then <code>start_all_sequencers</code> on each.</li>
 its own clock, or one with no started sequencer that has <code>sync_en</code> and a <code>wait_sync</code>. Its run is one of its own, which
 starts the chip in its ground state: on real instruments, such clusters start milliseconds apart, at
 an offset no one knows, by when what one of them drove has relaxed. An input of one hears nothing of
-the outputs of another.</li>
+what another plays. An offset that one holds on a flux line parks its coupler in every run.</li>
 </ul>
 <p>No trigger passes between clusters: a sequencer plays on a condition of the results of its own
 cluster only. An external trigger into <code>TRIG in</code> is not emulated.</p>
@@ -433,8 +433,8 @@ an output of its own, every bias is an output of its own of a module of its rack
 to 15, a transmon hangs on one feedline at most, an input takes one, and every value is a number. A
 pair of transmons has one coupler, and a coupler’s <code>transmons</code> and <code>couplings</code> are two each.</p>
 <h2 id="a-run"><a class="header" href="#a-run">A run</a></h2>
-<p>Each run starts the chip in its ground state, its couplers at the currents their biases have as the
-run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
+<p>Each run starts the chip in its ground state, its couplers at the currents of their biases and the offsets of their flux
+lines as the run is played: the cluster plays a run when it is next asked anything after the sequencers start, such
 as their status, and <a href="#several-clusters">synchronized sequencers</a> once all they wait for are started.</p>
 <ul>
 <li><strong>A reading.</strong> Each acquisition on a feedline’s input reads the transmons on it that its tones probe,
@@ -461,10 +461,11 @@ conditionals that joins more later plays its cells again from its start.</li>
 <li><strong>A transmon</strong> has three levels, in a frame that turns at its frequency. A drive turns it, at the
 amplitude that reaches the chip, by the Lindblad equation with its relaxation and dephasing; so does
 the time between drives. Nothing resets it: too short a wait between shots leaves it excited. Its
-frequency and anharmonicity are its own at its couplers’ flux offsets; a bias current moves them.</li>
-<li><strong>A coupler</strong> follows its flux: its offset, what the current of its bias adds, and its flux line’s
-signal at each moment, carrier and all. Between its transmons it exchanges excitations with each, so
-that a flux pulse at the frequency between two states of the pair, such as |11⟩ and |20⟩, swaps
+frequency and anharmonicity are its own at its couplers’ flux offsets; a bias current, or the offset of a
+flux line’s output, moves them.</li>
+<li><strong>A coupler</strong> follows its flux: its offset, what the current of its bias and the offset of the output
+on its flux line add, and its flux line’s signal at each moment, carrier and all. Between its
+transmons it exchanges excitations with each, so that a flux pulse at the frequency between two states of the pair, such as |11⟩ and |20⟩, swaps
 them: the pulse of a CZ.</li>
 <li><strong>Pulses that overlap</strong>, on one line or on lines of one cell, and flux pulses are played together in
 steps of at most an eighth of a nanosecond, and short enough for 128 to a period of each carrier in

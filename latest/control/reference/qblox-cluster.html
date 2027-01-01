@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -377,8 +377,11 @@ for <code>nor</code>, <code>and</code> and <code>xnor</code>; operators 6 and 7 
 program that never stops, stop the run of that sequencer with the status <code>ERROR</code> and the flag a
 cluster raises. A program that uses an instruction of a QTM or of feedback, or <code>mulu32</code> or
 <code>muls32</code>, is not played: it stops at once, as does a program of a QTM, and its log says why. The
-mixer corrections, the output offsets, the input offsets and <code>lo_enabled</code> of a module are kept and
-not played.</p>
+input offsets, <code>lo_enabled</code> and the output offsets of an RF module are kept and not played.</p>
+<p>An output of a QCM or QRM holds its offset through a run, as a fraction of the 2.5 V or 0.5 V of full scale, whether a
+sequencer plays on it or not.</p>
+<p>The mixer of an RF output is ideal. A mixer correction of its sequencer, which makes up for one that is not, therefore
+lets a part of the other sideband through: with a gain ratio of 0.9, a twentieth of the amplitude.</p>
 <p>A waveform or a weight with a sample outside -1 to 1, or that would take the waveforms or the
 weights of a sequencer past 16,384 samples, is refused with an error in the queue.</p>
 <p>A test may still set what an acquisition holds after the next start, with

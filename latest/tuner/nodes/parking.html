@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -280,8 +280,8 @@ swept over ±2.8 mA, and tergite_v8a’s over its own, the curves found hold the
 errors.</p>
 <p>It fails with fewer than 4 crossings, or 2 with the pulls. Given each crossing to its sweep’s step, over
 couplers of many tops, periods and currents, swept over ±3 mA, it stores each one’s curve, or none: from
-the crossings alone, 100 of 150; with the qubits’ peaks, within tergite-tuner’s 6 MHz around their <code>f01</code>
-at 0 A, 133, and 126 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
+the crossings alone, 100 of 150; with the qubits’ peaks, as a sweep of tergite-tuner’s 6 MHz that
+<a href="coupler-spectroscopy.html#following-a-qubit">follows them</a> finds them, 141, and 135 with the peaks moved by up to two steps, none wrong: a curve is right within two of its
 errors, or four with the moved peaks. On the twin, a coupler of a
 period of 2.5 mA, whose crossings near each top are a few steps apart, and one whose junctions are unequal
 by 0.3, fitted with a <code>max_asymmetry</code> of 0.6, swept over ±3 mA, store their curve or none. tergite_v8a’s resonators swept over
@@ -317,11 +317,14 @@ currents over 10 µA, its broad 14 over about 90 µA.</p>
 </table>
 </div>
 <p>From a parking current 40 µA off the test chips’ design, 0 A, the broad sweep parks two_transmons at
--5.5 µA and tergite_v8a at 8.5 µA, where their CZs benchmark at 0.78 and 0.85. These are the two test
+78.5 µA and tergite_v8a at 1.5 µA, where their CZs benchmark at 0.925 and 0.986. These are the two test
 chips with a CZ: three_transmons has no CZ configured. The DAC sets a current to its step, 0.76 µA.</p>
-<p>Its search measures each frequency at every current: a frequency is flagged by its best lead over the
-currents and amplitudes. tergite-autocalibration measures every frequency at every current; a broad sweep
-costs as many currents of the search’s frequencies.</p>
+<p>Its <a href="cz.html#the-search">search</a> of many currents is in two rounds. The first measures every
+<code>coarse_stride</code>-th current and the last, or more of them where those would be fewer than 5, at every
+<code>coarse_stride</code>-th frequency, and finds the current that the analysis would keep. The second searches the frequencies at the currents less than <code>coarse_stride</code> steps
+from that one, and the analysis keeps one of these. Of 14 currents it measures 5 at the search’s frequencies,
+in half to a third of the grid’s time, and its CZ scores within 0.05 of the grid’s. tergite-autocalibration measures
+every frequency at every current, as <code>grid</code> does.</p>
 <h3 id="after-a-coupler-is-parked-elsewhere"><a class="header" href="#after-a-coupler-is-parked-elsewhere">After a coupler is parked elsewhere</a></h3>
 <p>Once a node stores a coupler’s <code>parking_current</code>, the session ramps it there. Its qubits’ frequencies move
 with it, by the coupler’s dispersive shift, so every node of its qubits is no longer calibrated, nor the

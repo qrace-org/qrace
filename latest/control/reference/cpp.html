@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -395,6 +395,7 @@ which closes when it is destroyed. DACs count from 0.</p>
 <tbody>
 <tr><td><code>add_spi_module(address, SpiModuleType::s4g)</code>, <code>get_modules()</code></td><td>Takes a module into use, and lists them.</td></tr>
 <tr><td><code>set_current</code>, <code>get_current</code>, <code>set_voltage</code>, <code>get_voltage</code></td><td>Amperes of an S4g, volts of a D5a.</td></tr>
+<tr><td><code>add_couplers(spi_config)</code>, <code>set_coupler_current</code>, <code>get_coupler_current</code></td><td>The current of a <a href="spi-rack.html#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>set_span</code>, <code>get_span</code>, <code>get_stepsize</code></td><td>The range of a DAC, as <code>Span::span_max_bi</code>.</td></tr>
 <tr><td><code>set_ramp(module, dac, {rate, max_step})</code>, <code>get_ramp</code>, <code>clear_ramp</code></td><td>How fast a DAC goes to a value.</td></tr>
 <tr><td><code>stop_ramp()</code>, <code>is_ramping()</code></td><td>For another thread, while a call ramps.</td></tr>

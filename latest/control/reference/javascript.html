@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -392,6 +392,7 @@ twin.stop();
 <tr><td><code>getFirmwareVersion()</code>, <code>getTemperature()</code>, <code>getBatteryVoltages()</code></td><td>What the controller reports.</td></tr>
 <tr><td><code>addSpiModule(address, type)</code>, <code>getModules()</code></td><td>The modules of the rack, <code>'S4g'</code> or <code>'D5a'</code>, by address.</td></tr>
 <tr><td><code>setCurrent</code>, <code>getCurrent</code>, <code>setVoltage</code>, <code>getVoltage</code>, <code>setDacsZero</code></td><td>The outputs, in amperes and volts.</td></tr>
+<tr><td><code>addCouplers(spiConfig)</code>, <code>setCouplerCurrent</code>, <code>getCouplerCurrent</code></td><td>The current of a <a href="spi-rack.html#couplers">coupler</a> by its name.</td></tr>
 <tr><td><code>setSpan</code>, <code>getSpan</code>, <code>getStepsize</code></td><td>The span of a DAC, such as <code>'range_max_bi'</code>.</td></tr>
 <tr><td><code>setRamp</code>, <code>getRamp</code>, <code>clearRamp</code>, <code>isRamping()</code>, <code>stopRamp()</code></td><td>The ramp of a DAC, <code>{ rate, maxStep }</code>. <code>isRamping</code> and <code>stopRamp</code> give no promise, and do not wait for a ramp on its way.</td></tr>
 </tbody>

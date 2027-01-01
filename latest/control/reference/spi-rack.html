@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -335,6 +335,28 @@ of its own for <code>qrace_control_ramp_control_stop</code> and <code>qrace_cont
 <p><code>set_dacs_zero()</code> sets every DAC of every module that was added to 0, each by its ramp if it has one.
 It cannot tell a module that was added at an address with nothing at it: zeros are what such an
 address reads back.</p>
+<h2 id="couplers"><a class="header" href="#couplers">Couplers</a></h2>
+<p>A rack that biases the couplers of a chip is described in a file, which <a href="../../tuner/reference/session.html#the-spi-configuration">qrace-tuner</a>
+reads too. It names the module and the DAC of each coupler:</p>
+<pre><code class="language-toml">[q06_q07]
+spi_module_number = 4
+dac_name = "dac1"
+ramp_rate = 10e-3       # in amperes a second; 40e-6 if left out
+ramp_max_step = 1e-6    # in amperes; 1e-6 if left out
+max_current = 2e-3      # in amperes, either way; 3.1e-3 if left out
+</code></pre>
+<p>A program then sets each coupler by its name:</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let config = SpiConfig::from_toml(&amp;fs::read_to_string("spi_config.toml")?)?;
+rack.add_couplers(&amp;config)?;                     // adds the S4g at address 4, and ramps its dac 1
+rack.set_coupler_current("q06_q07", 0.5e-3)?;    // refused beyond 2 mA
+println!("{} A", rack.get_coupler_current("q06_q07")?);
+<span class="boring">}</span></code></pre>
+<p><code>add_couplers</code> changes nothing the rack outputs. It fails with <code>InvalidInput</code>, and adds no coupler, if two are on one
+DAC, if the module of one was added as a D5a, or if the file has a field that is none of these. <code>edge_group</code> is read and
+not used.
+The other languages take the text of the file instead of an <code>SpiConfig</code>.</p>
 <h2 id="differences-from-qblox-instruments"><a class="header" href="#differences-from-qblox-instruments">Differences from qblox-instruments</a></h2>
 <ul>
 <li><strong>A ramp blocks.</strong> <code>qblox-instruments</code> ramps in a thread and has <code>is_ramping</code>; here the call returns

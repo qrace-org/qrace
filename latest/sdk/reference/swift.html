@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-ad9f6f38.js";
+            window.path_to_searchindex_js = "../../searchindex-eca08a25.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-56ae02a3.js"></script>
@@ -229,7 +229,7 @@ later (arm64).</p>
 <tr><td><code>countOps()</code></td><td>A dictionary of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw(fold: 100)</code></td><td>The circuit as <a href="drawing.html">text</a>. A <code>fold</code> of -1 is none</td></tr>
-<tr><td><code>drawSVG(fold: 20, scale: 2, theme: .dark)</code></td><td>The circuit as SVG. Each may be left out</td></tr>
+<tr><td><code>drawSVG(fold: 20, width: 600, scale: 2, theme: .dark)</code></td><td>The circuit as SVG. Each may be left out</td></tr>
 <tr><td><code>drawLaTeX(fold: 20)</code></td><td>The circuit as <a href="drawing.html#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -275,7 +275,9 @@ print(result.getCounts()["00"]!)
 </table>
 </div>
 <p>Counts are a <code>[String: Int]</code>, which has no order: <code>sorted(by: &lt;)</code> puts them in that of their keys.
-<code>drawHistogramSVG(counts, scale: 2, theme: .dark)</code> draws them as an SVG chart: those of a simulation, or any other.</p>
+<code>drawHistogramSVG(counts, scale: 2, theme: .dark, shouldShowProbabilities: true)</code> draws them as an
+<a href="drawing.html#a-histogram-of-counts">SVG chart</a>: those of a simulation, or any other. <code>drawHistogramOfRunsSVG(runs)</code> compares up to
+4 runs, each a <code>NamedCounts(name: "ideal", counts: counts)</code>, with the same options.</p>
 <h3 id="in-a-program-that-does-other-work"><a class="header" href="#in-a-program-that-does-other-work">In a program that does other work</a></h3>
 <p><code>simulate</code>, <code>getStatevector</code>, <code>getExpectationValue</code>, <code>estimateExpectationValue</code>, <code>getGradient</code> and <code>transpile</code> may take
 long. They are <code>async</code>, and work on threads of their own, so that no other task waits for one. As many run at once as
