@@ -35,6 +35,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Fixed
 
+- Rust: `qrace-control`, `qrace-twin` and `qrace-tuner` have a README on crates.io, and that of `qrace` has an example.
 - **qrace-tuner** writes into `results.json` at once that the qubits of a coupler parked elsewhere are to be calibrated again.
   A session that went on from a tune stopped right then took them as calibrated.
 

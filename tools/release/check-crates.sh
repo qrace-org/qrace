@@ -42,6 +42,9 @@ for folder in qrace-control qrace-tuner qrace-sdk; do
 done
 for package in "$work_dir"/packed/package/*-"$version".crate; do
     unpack_crate "$package"
+    folder="$crates_dir/$(basename "$package" .crate)"
+    grep -q "^publish = false" "$folder/Cargo.toml" || [ -f "$folder/README.md" ] ||
+        { echo "$(basename "$folder") has no README.md, which crates.io shows" >&2; exit 1; }
 done
 
 mkdir -p "$work_dir/program/src" "$work_dir/program/tests" "$work_dir/program/.cargo"

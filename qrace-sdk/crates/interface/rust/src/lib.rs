@@ -81,6 +81,8 @@ pub use transpiler::{FittedCircuit, MAX_TARGET_QUBITS, Target, TranspileOptions,
 /// The programs in Rust of these pages, which run as tests do.
 #[cfg(doctest)]
 mod pages {
+    #[doc = include_str!("../README.md")]
+    struct Readme;
     #[doc = include_str!("../../../../docs/src/getting-started.md")]
     struct GettingStarted;
     #[doc = include_str!("../../../../docs/src/tutorial.md")]

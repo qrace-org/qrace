@@ -38,5 +38,10 @@ pub use fit::Fit;
 pub use session::{NodeRun, Progress, Session, Stopper};
 pub use state::{DeviceState, Status};
 
+/// The program of the README, which is compiled as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
+
 /// What an analysis found of one element, by name: tergite-tuner's names.
 pub type Fits = BTreeMap<String, Fit>;

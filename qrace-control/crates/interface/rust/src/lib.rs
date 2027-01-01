@@ -39,6 +39,11 @@ use std::collections::BTreeMap;
 
 pub use error::{Detail, Error, ErrorKind, Position, Result, ValueFault};
 
+/// The program of the README, which is compiled as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
+
 /// Compiles an OpenQASM 3 program to instructions for the instruments of a hardware
 /// configuration, to be run `repetitions` times.
 ///

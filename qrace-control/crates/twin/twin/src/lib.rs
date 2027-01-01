@@ -32,6 +32,11 @@ pub use options::{ClusterOptions, Options};
 pub use twin::{Dacs, Emulators, SpiRack, Twin};
 pub use wiring::{BiasLine, Clusters, Connector, Crosstalk, Feedline, FluxLine, Wiring};
 
+/// The program of the README, which is compiled as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
+
 /// Why a chip, its wiring or the twin was refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Error {
