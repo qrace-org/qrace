@@ -11,8 +11,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ## 2. The languages and their packages
 
 - Linux with musl, as Alpine has.
-- An enum in the C interface wherever a `uint32_t` takes an enum's value or 0 for a default, as the strategy of
-  `qrace_control_operation_loop` does.
 
 ## 3. The SDK
 
