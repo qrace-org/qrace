@@ -30,7 +30,8 @@ work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 mkdir "$work_dir/library"
 export R_LIBS="$work_dir/library"
-Rscript -e 'install.packages(commandArgs(TRUE), lib = Sys.getenv("R_LIBS"), repos = NULL)' \
+# R on macOS guesses the type of one file, but not of two.
+Rscript -e 'install.packages(commandArgs(TRUE), lib = Sys.getenv("R_LIBS"), repos = NULL, type = "source")' \
     "$control_archive" "$archive"
 
 if ! tar -xzOf "$archive" qrace.tuner/DESCRIPTION | grep -q "^Packaged: [^;]*; qrace.tuner$"; then
