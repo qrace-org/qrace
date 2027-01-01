@@ -5,6 +5,10 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Added
+
+- Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.
+
 ### Changed
 
 - Go and Swift: each example in qrace-go and qrace-swift has a test beside it, which runs it. In Swift only two were run, and in Go

@@ -18,7 +18,7 @@ import 'dart:isolate';
 /// one for this system in the package.
 DynamicLibrary openLibrary(String name) {
   final file = Platform.isMacOS ? 'lib$name.dylib' : 'lib$name.so';
-  for (final place in [..._listPlacesBesideProgram(file), _findInPackage(file)]) {
+  for (final place in [..._listPlacesBesideProgram(name, file), _findInPackage(file)]) {
     if (place != null && place.existsSync()) {
       return DynamicLibrary.open(place.path);
     }
@@ -26,10 +26,13 @@ DynamicLibrary openLibrary(String name) {
   throw UnsupportedError('there is no $file for ${Abi.current()} in qrace, nor beside the program');
 }
 
-/// Where `dart build` and Flutter put a library.
-List<File> _listPlacesBesideProgram(String file) {
+/// Where `dart build` and Flutter put a library. In an app for macOS, Flutter makes it a framework.
+List<File> _listPlacesBesideProgram(String name, String file) {
   final program = File(Platform.resolvedExecutable).uri;
-  return [File.fromUri(program.resolve('../lib/$file')), File.fromUri(program.resolve('lib/$file'))];
+  return [
+    for (final place in ['../lib/$file', 'lib/$file', '../Frameworks/$name.framework/$name'])
+      File.fromUri(program.resolve(place)),
+  ];
 }
 
 File? _findInPackage(String file) {

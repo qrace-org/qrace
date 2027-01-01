@@ -200,6 +200,13 @@ jobs:
             echo "These packages do not work on macOS:$failed" >&2
             exit 1
           fi
+      - name: Try the Dart packages in a Flutter app
+        if: contains(matrix.languages, 'dart')
+        timeout-minutes: 15
+        run: |
+          git clone --quiet --depth 1 --branch stable https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
+          export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+          tools/release/check-flutter.sh dist/packages
 
   crates:
     name: Pack the Rust crates

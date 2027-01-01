@@ -47,8 +47,11 @@ dependencies:
     path: ../qrace_control
 ```
 
-`dart build cli` builds a program into a folder, with the two libraries in it. Flutter puts them into an app for Linux too.
-`dart compile exe` cannot, and refuses.
+`dart build cli` builds a program into a folder, with the two libraries in it. Flutter puts them into an app for
+Linux or macOS too. `dart compile exe` cannot, and refuses.
+
+An app for macOS has to leave out Macs with Intel, for which there is no library: add `EXCLUDED_ARCHS = x86_64` to its
+`macos/Runner/Configs/Release.xcconfig`.
 
 It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64).
 
