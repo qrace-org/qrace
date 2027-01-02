@@ -11,6 +11,10 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 - **qrace-tuner** in all ten languages: `limits` of a session, and a program or a current beyond one fails its node before it
   is played or set. In Rust, a `SessionConfig` that is written out needs `limits: None` to hold nothing back, as before.
 
+### Fixed
+
+- **qrace-sdk**: a `barrier` or a `delay` on very many qubits no longer takes seconds, in which an editor waited too.
+
 ## [2027.1.8] - 2027-01-02
 
 ### Fixed

@@ -318,6 +318,11 @@ fn a_measurement_goes_into_the_bits_it_names() {
 }
 
 #[test]
+fn a_barrier_has_each_qubit_once_in_the_order_they_are_named() {
+    assert_eq!(run("qubit[3] q; barrier q[2], q, q[0];"), ["barrier 2 0 1"]);
+}
+
+#[test]
 fn resets_barriers_and_phases_are_kept() {
     let program = "qubit[2] q; qubit a; reset q; barrier q[1], a; barrier; gphase(0.5);";
 

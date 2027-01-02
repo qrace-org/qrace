@@ -244,9 +244,11 @@ impl Evaluator<'_> {
             return Ok((0..get_size(&self.qregs)).collect());
         }
         let mut qubits = Vec::new();
+        let mut selected = BTreeSet::new();
         for selection in self.select_all(operands, Kind::Qubit)? {
             for qubit in selection.indices {
-                if !qubits.contains(&qubit) {
+                // `insert` says whether it was not there yet.
+                if selected.insert(qubit) {
                     qubits.push(qubit);
                 }
             }
