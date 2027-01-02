@@ -20,7 +20,7 @@ require_relative 'structs'
 
 module QraceTunerLayer
   # The version of the library this was generated from.
-  VERSION = '2027.1.7'
+  VERSION = '2027.1.8'
 
   # Raises the error of a call, if it failed.
   def self.check(status)

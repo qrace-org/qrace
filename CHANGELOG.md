@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.8] - 2027-01-02
+
 ### Fixed
 
 - **qrace-control**: a program includes files at most 100 times together. Twenty short files that each include the next one twice

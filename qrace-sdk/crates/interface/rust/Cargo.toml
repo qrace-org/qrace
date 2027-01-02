@@ -18,7 +18,7 @@ tuner = ["control", "dep:qrace-tuner"]
 [dependencies]
 num-complex.workspace = true
 qrace-control.workspace = true
-qrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", version = "2027.1.7", optional = true }
+qrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", version = "2027.1.8", optional = true }
 qrace-twin = { workspace = true, optional = true }
 
 # What sends circuits to a quantum computer, which WebAssembly has no sockets for.

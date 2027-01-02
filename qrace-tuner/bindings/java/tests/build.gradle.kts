@@ -33,8 +33,8 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.github.qrace-org:qrace-tuner:2027.1.7")
-    testImplementation("io.github.qrace-org:qrace-control:2027.1.7")
+    testImplementation("io.github.qrace-org:qrace-tuner:2027.1.8")
+    testImplementation("io.github.qrace-org:qrace-control:2027.1.8")
     testImplementation("org.junit.jupiter:junit-jupiter:$junitVersion")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:$junitVersion")
 }
