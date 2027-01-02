@@ -71,7 +71,7 @@ promise is kept. An observable and a target may be closed too.
 | `copy()`, `depth()`, `size()`, `toQasm()` | |
 | `countOps()` | A `Map` of names to numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `ifBlock` and an `elseBlock` |
-| `draw()`, `draw('text', { fold })`, `draw('svg', { fold, width, scale, theme })`, `draw('latex', { fold })` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `'light'` or `'dark'`, and a `fold` of -1 is none |
+| `draw()`, `draw('text', { fold })`, `draw('svg', { fold, width, scale, theme })`, `draw('latex', { fold })` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `'light'` or `'dark'`, and a `fold` of -1 is none. [A notebook](drawing.md#in-a-notebook) of Deno shows a circuit as SVG |
 
 `formatQasm(text)` formats a program, and `convertQasm2(text)` writes an OpenQASM 2 program as OpenQASM 3.
 

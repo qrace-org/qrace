@@ -172,6 +172,22 @@ image. Its sizes are in the units of its `viewBox`. It paints its own background
 Its letters are in the monospace font of the reader's machine. Every character of such a font is as wide as
 the next, which is how a box is made to fit its label.
 
+### In a notebook
+
+In a Jupyter notebook, a circuit at the end of a cell is shown as SVG in Python, R, Ruby, and JavaScript in Deno:
+
+```python
+from qrace import QuantumCircuit
+
+circuit = QuantumCircuit(2, 2)
+circuit.h(0)
+circuit.cx(0, 1)
+circuit
+```
+
+It has the default options. For others, and in the other languages, give the text of the drawing to what the notebook shows an
+SVG with, as `IPython.display.SVG(circuit.draw("svg", scale=2))` in Python.
+
 ## As LaTeX
 
 `draw_latex` gives a circuit as the text of a LaTeX file, for a paper. It looks as the SVG drawing does, in the fonts of

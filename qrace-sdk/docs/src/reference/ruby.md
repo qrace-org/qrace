@@ -54,7 +54,7 @@ The program above is `bindings/ruby/examples/bell.rb`.
 | `copy`, `depth`, `size`, `to_qasm` | `dup` and `clone` do what `copy` does |
 | `count_ops` | A Hash of names and numbers |
 | `instructions` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw`, `draw(:text, fold: 100)`, `draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)`, `draw(:latex, fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `:light` or `:dark`, and a `fold` of -1 is none. `puts circuit` draws it as text |
+| `draw`, `draw(:text, fold: 100)`, `draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)`, `draw(:latex, fold: 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `:light` or `:dark`, and a `fold` of -1 is none. `puts circuit` draws it as text, and [a notebook](drawing.md#in-a-notebook) as SVG |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. A list of qubits is an array or any
 other collection, such as a range:

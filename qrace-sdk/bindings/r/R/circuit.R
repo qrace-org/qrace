@@ -138,6 +138,11 @@ print.qrace_quantum_circuit <- function(x, ...) {
   invisible(x)
 }
 
+# Draws a circuit for a Jupyter notebook. Its kernel for R shows what `repr_svg` of the package repr gives.
+repr_svg.qrace_quantum_circuit <- function(obj, ...) {
+  obj$draw("svg")
+}
+
 new_circuit <- function(handle) {
   new_object("quantum_circuit", handle, circuit_fields, circuit_methods)
 }

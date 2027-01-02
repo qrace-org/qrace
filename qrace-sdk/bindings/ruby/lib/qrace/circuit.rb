@@ -273,6 +273,9 @@ module Qrace
     # Draws the circuit as text, so that `puts circuit` shows it.
     def to_s = draw
 
+    # Draws the circuit as SVG. A notebook of IRuby calls this to show it.
+    def to_svg = draw(:svg)
+
     # Gives the memory of the circuit back now, and not once nothing holds it.
     def close = handle.close
 

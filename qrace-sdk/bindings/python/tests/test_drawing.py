@@ -47,6 +47,12 @@ def test_a_circuit_is_drawn_as_svg_in_a_size_and_for_a_page():
     assert get_width(circuit.draw("svg", scale=2)) == 2 * get_width(svg)
 
 
+def test_a_notebook_shows_a_circuit_as_svg():
+    circuit = make_bell_pair()
+
+    assert circuit._repr_svg_() == circuit.draw("svg")
+
+
 def test_a_circuit_is_drawn_as_latex_in_rows_of_as_many_columns_as_asked_for():
     circuit = make_bell_pair()
 

@@ -56,6 +56,17 @@ test('a long circuit is folded, or not', () => {
   assert.equal(inOneLine.trimEnd().split('\n').length, 3);
 });
 
+test('a notebook shows a circuit as SVG', () => {
+  const circuit = newBellPair();
+
+  const display = Reflect.get(circuit, Symbol.for('Jupyter.display'));
+
+  assert.deepEqual(display.call(circuit), {
+    'image/svg+xml': circuit.draw('svg'),
+    'text/plain': circuit.draw(),
+  });
+});
+
 test('a circuit is drawn as SVG, in a size and for a page', () => {
   const circuit = newBellPair();
 

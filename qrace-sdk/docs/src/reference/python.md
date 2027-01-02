@@ -65,7 +65,7 @@ the other components, all of the same version:
 | `copy()`, `depth()`, `size()`, `to_qasm()` | `copy.copy` and `copy.deepcopy` do what `copy` does. A circuit can be pickled, for another process to have |
 | `count_ops()` | A dict of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw()`, `draw("text", fold=100)`, `draw("svg", fold=25, width=600, scale=2, theme="dark")`, `draw("latex", fold=25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
+| `draw()`, `draw("text", fold=100)`, `draw("svg", fold=25, width=600, scale=2, theme="dark")`, `draw("latex", fold=25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text, and [a notebook](drawing.md#in-a-notebook) as SVG |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. A list of qubits is a list or
 another collection with an order, such as a range. A set or a dict is refused:

@@ -56,7 +56,7 @@ from 1. In R they are:
 | `copy()`, `depth()`, `size()`, `to_qasm()` | |
 | `count_ops()` | A vector of numbers, with the names of the operations |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
-| `draw()`, `draw("text", fold = 100)`, `draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")`, `draw("latex", fold = 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text |
+| `draw()`, `draw("text", fold = 100)`, `draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")`, `draw("latex", fold = 25)` | The circuit as [text, SVG or LaTeX](drawing.md). A theme is `"light"` or `"dark"`, and a `fold` of -1 is none. `print(circuit)` draws it as text, and [a notebook](drawing.md#in-a-notebook) as SVG |
 
 What adds to a circuit gives the circuit back, so that calls can follow one another. It changes the circuit itself,
 under each name it has, where most of R makes a copy. `copy()` makes one that is apart:

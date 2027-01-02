@@ -352,6 +352,10 @@ class QuantumCircuit(Held[api.QuantumCircuit]):
     def __str__(self) -> str:
         return self.draw()
 
+    def _repr_svg_(self) -> str:
+        """Draws the circuit for a Jupyter notebook, which calls this to show it."""
+        return self.draw("svg")
+
     def _draw_text(self, fold: int | None) -> str:
         options = api.draw_options_new()
         if fold is not None:

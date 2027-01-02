@@ -40,6 +40,12 @@ class DrawingTest < Minitest::Test
     assert_equal 2 * get_width(svg), get_width(circuit.draw(:svg, scale: 2))
   end
 
+  def test_a_notebook_shows_a_circuit_as_svg
+    circuit = Circuits.make_bell_pair
+
+    assert_equal circuit.draw(:svg), circuit.to_svg
+  end
+
   def test_a_circuit_is_drawn_as_latex_in_rows_of_as_many_columns_as_asked_for
     circuit = Circuits.make_bell_pair
 

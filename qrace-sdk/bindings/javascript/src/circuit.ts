@@ -37,6 +37,9 @@ import {
 import { type Instruction, readInstructions } from './instructions.js';
 import { native } from './native.js';
 
+/** The name that the notebooks of Deno look for on what a cell gives. */
+const NOTEBOOK_DISPLAY: unique symbol = Symbol.for('Jupyter.display');
+
 /** An angle in radians, or the text of an expression with parameters in it: `2 * theta`. */
 export type Angle = number | string;
 
@@ -445,6 +448,11 @@ export class QuantumCircuit {
       default:
         throw refuse(`a circuit is drawn as 'text', 'svg' or 'latex', not as '${output}'`);
     }
+  }
+
+  /** Draws the circuit for a notebook, which calls this to show it. */
+  [NOTEBOOK_DISPLAY](): Record<string, string> {
+    return { 'image/svg+xml': this.draw('svg'), 'text/plain': this.draw() };
   }
 
   /** Gives the memory of the circuit back now. */

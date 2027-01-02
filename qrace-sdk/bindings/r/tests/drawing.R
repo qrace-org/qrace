@@ -45,6 +45,12 @@ test("A circuit is drawn as SVG in a size and for a page", {
   stopifnot(get_width(circuit$draw("svg", scale = 2)) == 2 * get_width(svg))
 })
 
+test("A notebook shows a circuit as SVG", {
+  circuit <- make_bell_pair()
+
+  stopifnot(identical(qrace:::repr_svg.qrace_quantum_circuit(circuit), circuit$draw("svg")))
+})
+
 test("A circuit is drawn as LaTeX in rows of as many columns as asked for", {
   circuit <- make_bell_pair()
   count_rows <- function(latex) lengths(regmatches(latex, gregexpr("\\begin{quantikz}", latex, fixed = TRUE)))
