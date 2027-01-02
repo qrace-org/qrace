@@ -13,7 +13,7 @@
 # Generated from the abi.json of qrace_control by qrace-control-bindgen. Do not edit.
 
 # The version of the library this was generated from.
-QRACE_CONTROL_VERSION <- "2027.1.5"
+QRACE_CONTROL_VERSION <- "2027.1.6"
 
 # The most modules an SPI rack holds: they are at the addresses 1 to 15.
 QRACE_CONTROL_SPI_MAX_MODULES <- 15
@@ -399,7 +399,7 @@ qrace_control_device_config_to_json <- function(config) {
   qrace_control_check(.Call(C_qrace_control_device_config_to_json, config))
 }
 
-# Writes the version of the library that is loaded to `*version`, as `2027.1.5`. It may be
+# Writes the version of the library that is loaded to `*version`, as `2027.1.6`. It may be
 # another than the one a program was compiled with. Free it with `qrace_control_free_string`.
 qrace_control_get_version <- function() {
   qrace_control_check(.Call(C_qrace_control_get_version))

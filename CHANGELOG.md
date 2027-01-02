@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.6] - 2027-01-02
+
 ### Added
 
 - **qrace-sdk** in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.

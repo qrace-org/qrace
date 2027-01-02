@@ -1332,7 +1332,7 @@ dependencies = [
 
 [[package]]
 name = "qrace"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "aws-lc-rs",
  "base64",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "npyz",
  "num-complex",
@@ -1366,7 +1366,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-control-bindgen"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "clap",
  "serde",
@@ -1377,7 +1377,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-ffi"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "cbindgen",
  "qrace",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-node"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "napi",
  "napi-build",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-sdk-cli"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "clap",
  "clap_complete",
@@ -1412,7 +1412,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-sdk-stand-in"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "num-complex",
  "qrace-control",
@@ -1421,7 +1421,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-tuner"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "levenberg-marquardt",
  "nalgebra",
@@ -1434,7 +1434,7 @@ dependencies = [
 
 [[package]]
 name = "qrace-twin"
-version = "2027.1.5"
+version = "2027.1.6"
 dependencies = [
  "clap",
  "nalgebra",

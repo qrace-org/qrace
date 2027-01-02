@@ -26,7 +26,7 @@ export 'handles.dart';
 export 'structs.dart';
 
 /// The version of the library this was generated from.
-const version = '2027.1.5';
+const version = '2027.1.6';
 
 void check(int status) {
   if (status == 0) {
@@ -880,7 +880,7 @@ int _getStatevector(int circuitAddress) {
   }
 }
 
-/// The version of the library that is loaded, as `2027.1.5`. It may be another than the one a
+/// The version of the library that is loaded, as `2027.1.6`. It may be another than the one a
 /// program was compiled with.
 ///
 /// On success `*version` is text to free with `qrace_free_string`; on failure it is null.

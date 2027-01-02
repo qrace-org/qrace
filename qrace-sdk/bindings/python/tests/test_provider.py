@@ -43,7 +43,7 @@ def test_the_backends_of_a_server_are_listed(provider):
     assert [backend.is_online for backend in backends] == [True, False]
     simulator = backends[0]
     assert (simulator.num_qubits, simulator.is_simulator) == (3, True)
-    assert (simulator.version, simulator.description) == ("2027.1.5", "Three qubits in a row")
+    assert (simulator.version, simulator.description) == ("2027.1.6", "Three qubits in a row")
 
 
 def test_a_circuit_is_fitted_to_a_backend_run_and_counted(provider):
