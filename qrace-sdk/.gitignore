@@ -1,6 +1,10 @@
 /target/
 /.claude/
 /bindings/javascript/dist/
+/bindings/javascript/language-server/*.tgz
+/bindings/javascript/language-server/LICENSE
+/bindings/javascript/language-server/NOTICE
+/bindings/javascript/language-server/dist/
 /bindings/javascript/native/
 /bindings/javascript/node_modules/
 /bindings/javascript/*.tgz

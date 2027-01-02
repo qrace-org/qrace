@@ -46,6 +46,9 @@ npm run build
 npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
 npm run test:twin      # circuits on qrace-control's twin, with its package
+cd language-server     # the language server for a page, in WebAssembly
+npm run build
+npm test
 ```
 
 A change to the C ABI or to `bindings/csharp` passes those of the C# package, with the .NET 8 SDK:

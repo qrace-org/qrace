@@ -145,6 +145,7 @@ def test_a_folder_that_all_have_is_only_named_in_its_own_crate(tmp_path):
         ("qrace-control/bindings/scripts/build-library.sh", {name: set(LANGUAGES) for name in WITH_CONTROL}),
         ("qrace-control/crates/qasm/src/lib.rs", {name: {"python"} for name in WITH_CONTROL}),
         ("qrace-sdk/bindings/ruby/lib/circuit.rb", {"qrace-sdk": {"ruby"}}),
+        ("qrace-sdk/crates/interface/language-server/src/names.rs", {"qrace-sdk": {"javascript"}}),
         ("qrace-sdk/docs/src/reference/go.md", {"qrace-sdk": {"go"}}),
         (
             "qrace-control/bindings/go/twin/twin.go",

@@ -48,3 +48,29 @@ language-servers = ["qrace"]
 ```
 
 Another editor is told the same: the command, and the files it is for.
+
+## In a page
+
+The package `@qrace/language-server` is the same server in WebAssembly, for an editor in a page such as CodeMirror or Monaco.
+Programs stay in the browser.
+
+```js
+import init, { LanguageServer } from "@qrace/language-server";
+
+await init();
+const server = new LanguageServer();
+for (const answer of server.receive(message)) {
+  show(JSON.parse(answer));
+}
+```
+
+| | |
+|---|---|
+| `init()` | Fetches `server.wasm` from beside the module. `init({ module_or_path: url })` fetches it from another address, as a bundler may need |
+| `new LanguageServer()` | A server for one editor |
+| `receive(message)` | Takes a message of the protocol as JSON, and gives those to send back, in their order |
+
+A page with a `Content-Security-Policy` allows WebAssembly with `script-src 'wasm-unsafe-eval'`.
+
+It is a file of each [release](https://github.com/qrace-org/qrace/releases), `qrace-language-server-<version>.tgz`, which
+`npm install` takes by its address.

@@ -1,0 +1,32 @@
+{
+  "name": "@qrace/language-server",
+  "version": "2027.1.6",
+  "publishConfig": {
+    "access": "public"
+  },
+  "description": "A language server for OpenQASM 3 that runs in a browser, as WebAssembly.",
+  "license": "Apache-2.0",
+  "homepage": "https://qrace-org.github.io/qrace",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qrace-org/qrace.git",
+    "directory": "qrace-sdk/bindings/javascript/language-server"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./server.wasm": "./dist/server_bg.wasm"
+  },
+  "files": [
+    "dist",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "scripts/build.sh",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "prepack": "cp ../../../LICENSE ../../../NOTICE ."
+  }
+}

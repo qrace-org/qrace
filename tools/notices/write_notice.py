@@ -29,7 +29,7 @@ NOTICE = ROOT / "NOTICE"
 OWN_NOTICES = Path(__file__).with_name("own.txt")
 
 COMPONENTS = ["qrace-control", "qrace-sdk", "qrace-tuner"]
-SYSTEMS = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin"]
+SYSTEMS = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "aarch64-apple-darwin", "wasm32-unknown-unknown"]
 
 LICENCE_FILE = re.compile(r"((un)?licen[cs]e|copying|copyright|notice)([-.](?!rs$|py$|c$|h$)[\w-]+)*", re.IGNORECASE)
 # The packages have the text of this licence, and it asks for no more.

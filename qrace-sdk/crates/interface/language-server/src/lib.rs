@@ -14,7 +14,8 @@
 //!
 //! The two speak the [Language Server Protocol](https://microsoft.github.io/language-server-protocol/)
 //! in messages of JSON. A [`Server`] takes one and gives its answers, and leaves it to others how
-//! they come and go: the command `qrace lsp` reads and writes them.
+//! they come and go: the command `qrace lsp` reads and writes them, and a page in a browser calls
+//! the server in WebAssembly.
 //!
 //! ```
 //! use qrace_language_server::Server;
@@ -25,6 +26,8 @@
 //! assert_eq!(answers, [r#"{"id":1,"jsonrpc":"2.0","result":null}"#]);
 //! ```
 
+#[cfg(target_family = "wasm")]
+mod browser;
 mod completion;
 mod document;
 mod names;

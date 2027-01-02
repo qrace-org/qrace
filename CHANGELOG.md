@@ -12,6 +12,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 - **qrace-sdk** in Rust: `evaluator::find_mistakes` gives the statements that a run would refuse, and not the first alone.
 - **qrace-control** in Rust: `qasm::parse_partly` reads the statements that parse, and says what is wrong with each of the others.
 - **qrace-control** in Rust: `to_string` writes a type of a syntax tree.
+- JavaScript: `@qrace/language-server` is that server in WebAssembly, for an editor in a page.
 - **qrace-control** and **qrace-sdk** in Rust compile to WebAssembly, without the serial port of an SPI rack and without `Provider`.
   Simulations there take a `seed`, as those without one may repeat.
 

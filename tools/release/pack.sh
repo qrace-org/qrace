@@ -100,6 +100,12 @@ for component in sdk control tuner; do
     try_package "$component" "$package"
     collect_package "$package"
 done
+if [ "$language" = javascript ]; then
+    cd "$root_dir/qrace-sdk/bindings/javascript/language-server"
+    npm run --silent build >&2
+    npm test
+    npm pack --silent --pack-destination "$folder/packages"
+fi
 if [ "$language" = java ]; then
     "$root_dir/qrace-sdk/bindings/scripts/pack-folder.sh" "$maven_dir" "$folder/packages/qrace-java-$version.tar.gz"
 fi

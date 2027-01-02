@@ -178,7 +178,7 @@ something needs it:
 |---|---|---|
 | `interface/rust` | `qrace` | The library, and its public Rust API |
 | `interface/c` | `qrace-ffi` | The C ABI and its generated header |
-| `interface/language-server` | `qrace-language-server` | What an editor asks about a program, for the command |
+| `interface/language-server` | `qrace-language-server` | What an editor asks about a program, for the command and for a page |
 | `interface/cli` | `qrace-sdk-cli` | The `qrace` command: draw, run, fit and format a program, and serve an editor |
 | `remote/stand-in` | `qrace-sdk-stand-in` | A stand-in for a server and its backend, for the tests of every language |
 

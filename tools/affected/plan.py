@@ -26,6 +26,9 @@ TESTED_WITH_CONTROL = ("qrace-tuner", "qrace-sdk")
 # The crates whose functions the packages of each component call.
 C_CRATES = ("crates/interface/c/", "crates/twin/c/")
 
+# The crate that a package of JavaScript has in WebAssembly.
+BROWSER_CRATE = "crates/interface/language-server/"
+
 # The tests that the generated layers of the languages are what the generator writes for those functions.
 LAYER_TESTS = {"generated", "bindings"}
 
@@ -185,6 +188,8 @@ def _plan_languages_of_file(component: str, folders: list[str], plan: Plan) -> N
         languages = named
     elif is_function_changed or is_shared:
         languages = set(LANGUAGES)
+    elif inside.startswith(BROWSER_CRATE):
+        languages = {"javascript"}
     else:
         return
     plan.add_languages(component, languages)

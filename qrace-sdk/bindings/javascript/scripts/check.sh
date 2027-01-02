@@ -21,3 +21,7 @@ npm run build
 npm test
 npm run test:package
 npm run test:twin
+
+cd language-server
+npm run build
+npm test
