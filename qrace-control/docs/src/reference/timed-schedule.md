@@ -119,6 +119,9 @@ schedule, as every other has:
   `xor` or `xnor` on other than two labels, are `InvalidInput`.
 - In a [schedule](./schedule.md#conditional-playback), which has no times, it has a `body` instead.
 
+In Rust, `qblox::get_pulse_samples` gives the samples that a pulse plays, one each nanosecond: for its largest amplitude, or
+its energy.
+
 ### Loops
 
 A `LoopOperation` is a loop that the instrument runs. It holds the operations of its first pass,

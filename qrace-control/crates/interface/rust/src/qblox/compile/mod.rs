@@ -45,7 +45,7 @@ pub use instructions::{
     CompiledInstructions, CountThreshold, ModuleInstructions, ModuleSettings, ScopeTraceType,
     SequencerInstructions, SequencerSettings, TimetagSettings, TriggerReadSettings,
 };
-pub use operations::SCHEDULE_START;
+pub use operations::{SCHEDULE_START, get_pulse_samples};
 
 use crate::qblox::config::{
     DistortionCorrection, DistortionFilter, HardwareConfig, HardwareOptions, InstrumentDescription,

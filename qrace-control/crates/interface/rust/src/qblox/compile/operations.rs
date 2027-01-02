@@ -32,6 +32,7 @@ use self::parameters::{
     check_time_between_nco_updates, combine_phase_shifts, insert_parameter_updates,
     wrap_pulses_with_phase_shifts,
 };
+pub use self::pulses::get_pulse_samples;
 use self::pulses::{convert_timed, get_pulse_shape, get_stacked_pulses};
 use super::crosstalk::Crosstalk;
 use super::feedback::Feedback;

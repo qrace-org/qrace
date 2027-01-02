@@ -15,14 +15,15 @@
 
 use crate::error::{Error, ErrorKind, Result};
 use crate::schedule::{
-    BASEBAND_CLOCK, Complex64, PulseOperation, TimeSource, TimedOperation, get_duration,
+    BASEBAND_CLOCK, Complex64, PulseOperation, TimeSource, TimedOperation, get_clock, get_duration,
+    get_port,
 };
 
 use super::super::instructions::{AcquisitionProtocol, CountThreshold};
 use super::super::program::MIN_TIME_BETWEEN_OPERATIONS;
 use super::super::stack::{SourcePulse, StackedPulse, stack_pulses};
 use super::super::time::to_grid_time;
-use super::super::waveforms::Shape;
+use super::super::waveforms::{Shape, get_samples};
 use super::{Acquisition, Operation, OperationKind, Pulse, SCHEDULE_START, Timing, UNIT_FACTOR};
 
 /// A square pulse this long, in nanoseconds, or longer is played as an offset.
@@ -33,6 +34,22 @@ pub(super) const RAMP_STITCHING_DURATION: i64 = 2000;
 
 /// What an amplitude of 1 is in a register.
 pub(super) const REGISTER_AMPLITUDE: f64 = 2_147_483_648.0;
+
+/// The samples a pulse plays, one each nanosecond, as fractions of full scale; none for an
+/// operation that is not a pulse. They are before the phase of its clock, and before what the
+/// hardware configuration corrects.
+pub fn get_pulse_samples(operation: &PulseOperation) -> Result<Option<Vec<Complex64>>> {
+    let (Some(port), Some(clock)) = (get_port(operation), get_clock(operation)) else {
+        return Ok(None);
+    };
+    let Some((name, shape, _)) = get_pulse_shape(operation, port, clock)? else {
+        return Ok(None);
+    };
+    let duration = get_duration(operation);
+    let sample_count = to_grid_time(duration, &format!("the duration of a {name}"))?;
+    let sample_count = usize::try_from(sample_count).unwrap_or_default();
+    get_samples(&shape, duration, sample_count).map(Some)
+}
 
 /// What a pulse of the port and clock is called, its shape, and the degrees the clock is
 /// shifted by while it plays; none for what is not a pulse of theirs.

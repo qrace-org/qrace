@@ -18,6 +18,7 @@ mod emulated_cluster;
 mod hardware_options;
 mod parameters;
 mod played_cluster;
+mod pulse_samples;
 mod run;
 mod sweeps;
 mod timetag;
