@@ -39,10 +39,10 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-0da4403a.js";
+            window.path_to_searchindex_js = "searchindex-4c1da8af.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="toc-326c95ba.js"></script>
+        <script src="toc-3ad0d1ad.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -322,11 +322,11 @@ twin of the instruments and the chip as <code>qrace.twin</code>.
 </thead>
 <tbody>
 <tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
-<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.6")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.7")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
 <tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
 <tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
 <tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
-<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.6</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.6</a></td><td>In the same module</td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.7</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.7</a></td><td>In the same module</td></tr>
 <tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
 </tbody>
 </table>
@@ -355,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.6")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.7")],
     targets: [
         .executableTarget(
             name: "program",
@@ -1066,7 +1066,8 @@ something needs it:</p>
 <tbody>
 <tr><td><code>interface/rust</code></td><td><code>qrace</code></td><td>The library, and its public Rust API</td></tr>
 <tr><td><code>interface/c</code></td><td><code>qrace-ffi</code></td><td>The C ABI and its generated header</td></tr>
-<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program</td></tr>
+<tr><td><code>interface/language-server</code></td><td><code>qrace-language-server</code></td><td>What an editor asks about a program, for the command and for a page</td></tr>
+<tr><td><code>interface/cli</code></td><td><code>qrace-sdk-cli</code></td><td>The <code>qrace</code> command: draw, run, fit and format a program, and serve an editor</td></tr>
 <tr><td><code>remote/stand-in</code></td><td><code>qrace-sdk-stand-in</code></td><td>A stand-in for a server and its backend, for the tests of every language</td></tr>
 </tbody>
 </table>
@@ -3622,6 +3623,9 @@ that are numbered.</p>
 let evaluation = qrace::evaluator::evaluate(&amp;program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 <span class="boring">}</span></code></pre>
+<p><code>evaluate</code> stops at the first mistake. <code>find_mistakes</code> goes on, for an editor to show up to 20 while a program is written. It
+stops where what follows may depend on the mistake: after any statement but a gate, a barrier, a reset or a delay. It runs
+10,000 steps at most, and finds nothing in a program with inputs.</p>
 <h2 id="qubits-and-bits-1"><a class="header" href="#qubits-and-bits-1">Qubits and bits</a></h2>
 <ul>
 <li>A qubit is numbered by where it is declared: the first qubit of the first <code>qubit</code> declaration is 0.</li>
@@ -3647,7 +3651,7 @@ gave a value.</li>
 <code>x[40ns] q;</code>: they say how long it is played, and not what it does.</li>
 <li><strong>Values are worked out</strong>: <code>int</code>, <code>uint</code>, <code>float</code>, <code>angle</code>, <code>complex</code> and <code>bool</code>, their operators, casts, <code>pi</code>, <code>tau</code>,
 <code>euler</code>, and the functions <code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arcsin</code>, <code>arccos</code>, <code>arctan</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>floor</code>,
-<code>ceiling</code>, <code>mod</code>, <code>pow</code>, <code>real</code> and <code>imag</code>. A <code>complex</code> has <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, <code>exp</code> and <code>sqrt</code>. Two
+<code>ceiling</code>, <code>mod</code>, <code>real</code> and <code>imag</code>. A <code>complex</code> has <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>**</code>, <code>exp</code> and <code>sqrt</code>. Two
 integers divide to an integer: <code>1 / 2</code> is 0. <code>popcount(x)</code>, <code>rotl(x, n)</code> and <code>rotr(x, n)</code> are of bits and of
 integers with a size.</li>
 <li><strong>A sized integer wraps around</strong> when it is given a value or changed: a <code>uint[4]</code> at 15 is 0 after <code>+= 1</code>, and an
@@ -5252,11 +5256,12 @@ number set low, and draws <code>cz</code> as a <code>Z</code> with a control.</l
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="the-qrace-command"><a class="header" href="#the-qrace-command">The qrace command</a></h1>
-<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.</p>
+<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, helps an editor with one, and
+calibrates a chip.</p>
 <p>The <a href="#python-1">Python wheel</a> installs it, and so does Rust:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
-<p>Each command but <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
+<p>Each command but <code>qrace lsp</code> and <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
 <pre><code class="language-bash">cat examples/bell.qasm | qrace draw -
 </code></pre>
 <p>An OpenQASM 2 program is read as <a href="#openqasm-2">the OpenQASM 3 it is converted to</a>, so <code>qrace fmt</code>
@@ -5385,6 +5390,9 @@ where it has any between two statements.</p>
 </div>
 <p>Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.</p>
+<h2 id="qrace-lsp"><a class="header" href="#qrace-lsp">qrace lsp</a></h2>
+<p>Serves an editor: finds the mistakes in a program, finishes words, and shows what a name is. An editor starts it, as <a href="#the-language-server">the
+language server</a> says, and it ends with the editor.</p>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace tuner</a></h2>
 <p>Calibrates a chip with <a href="#session">qrace-tuner</a>: runs a node and the nodes it
 depends on, and prints each as it starts and what it found as it ends, in SI units.</p>
@@ -5452,6 +5460,77 @@ and how to see the command’s help, and ends with status 2. A mistake in a prog
 line and column, as a compiler gives one:</p>
 <pre><code class="language-text">error: bell.qasm:4:1: expected ';' after a gate, found 'c'
 </code></pre>
+<div style="break-before: page; page-break-before: always;"></div>
+<h1 id="the-language-server"><a class="header" href="#the-language-server">The language server</a></h1>
+<p>The language server helps an editor with OpenQASM 3 programs. It speaks the
+<a href="https://microsoft.github.io/language-server-protocol/">Language Server Protocol</a>, which most editors know.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>In the editor</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>Diagnostics</td><td>The statements that do not parse, the names that are not declared or are declared twice, the gates with too few or too many angles or qubits, and what running the program would refuse, such as an index that is too large</td></tr>
+<tr><td>Completion</td><td>The words of the language, the gates of <code>stdgates.inc</code>, the built-in functions, and the names of the program. With <code>defcalgrammar</code>, the functions of OpenPulse too</td></tr>
+<tr><td>Hover</td><td>How a name is declared, and what a gate or a function does</td></tr>
+<tr><td>Definition, references, rename</td><td>Of the names that the program declares</td></tr>
+<tr><td>Outline</td><td>The registers, variables, gates and subroutines of the program</td></tr>
+<tr><td>Formatting</td><td>As <a href="#qrace-fmt"><code>qrace fmt</code></a> does</td></tr>
+</tbody>
+</table>
+</div>
+<p>What running would refuse is looked for <a href="#what-a-program-comes-to">up to the first mistake that others may come from</a>, and up to the
+first statement that does not parse. Of a program with inputs, and of what depends on a measurement, <a href="#the-qrace-command"><code>qrace draw</code> and
+<code>qrace run</code></a> say it.</p>
+<p>Names are not checked in a calibration, which may use the ports and frames that a device declares, nor in a program that
+includes a file of its own. Of an OpenQASM 2 program only its syntax is checked, and formatting makes it OpenQASM 3.</p>
+<h2 id="in-an-editor"><a class="header" href="#in-an-editor">In an editor</a></h2>
+<p>An editor starts the command <code>qrace lsp</code>, which comes with the <a href="#python-1">Python wheel</a> and talks over its standard input
+and output.</p>
+<p>Neovim, from version 0.11, in <code>init.lua</code>:</p>
+<pre><code class="language-lua">vim.filetype.add({ extension = { qasm = "openqasm" } })
+vim.lsp.config("qrace", { cmd = { "qrace", "lsp" }, filetypes = { "openqasm" } })
+vim.lsp.enable("qrace")
+</code></pre>
+<p>Helix, in <code>languages.toml</code>:</p>
+<pre><code class="language-toml">[language-server.qrace]
+command = "qrace"
+args = ["lsp"]
+
+[[language]]
+name = "openqasm"
+scope = "source.openqasm"
+file-types = ["qasm"]
+comment-token = "//"
+language-servers = ["qrace"]
+</code></pre>
+<p>Another editor is told the same: the command, and the files it is for.</p>
+<h2 id="in-a-page"><a class="header" href="#in-a-page">In a page</a></h2>
+<p>The package <code>@qrace/language-server</code> is the same server in WebAssembly, for an editor in a page such as CodeMirror or Monaco.
+Programs stay in the browser.</p>
+<pre><code class="language-js">import init, { LanguageServer } from "@qrace/language-server";
+
+await init();
+const server = new LanguageServer();
+for (const answer of server.receive(message)) {
+  show(JSON.parse(answer));
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>init()</code></td><td>Fetches <code>server.wasm</code> from beside the module. <code>init({ module_or_path: url })</code> fetches it from another address, as a bundler may need</td></tr>
+<tr><td><code>new LanguageServer()</code></td><td>A server for one editor</td></tr>
+<tr><td><code>receive(message)</code></td><td>Takes a message of the protocol as JSON, and gives those to send back, in their order</td></tr>
+</tbody>
+</table>
+</div>
+<p>A page with a <code>Content-Security-Policy</code> allows WebAssembly with <code>script-src 'wasm-unsafe-eval'</code>.</p>
+<p>It is a file of each <a href="https://github.com/qrace-org/qrace/releases">release</a>, <code>qrace-language-server-&lt;version&gt;.tgz</code>, which
+<code>npm install</code> takes by its address.</p>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h1>
 <p><code>qrace-ffi</code> builds a shared and a static library, <code>libqrace_ffi</code>, with the header
@@ -5720,7 +5799,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
 <tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.6</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.7</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -6441,7 +6520,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.6")
+    implementation("io.github.qrace-org:qrace:2027.1.7")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -8625,10 +8704,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.6
+go get github.com/qrace-org/qrace-go@v0.2701.7
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.6 is <code>v0.2701.6</code> there.</p>
+fix. So qrace 2027.1.7 is <code>v0.2701.7</code> there.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
@@ -10759,6 +10838,8 @@ statements, one is kept. An <code>else</code> with no statement is left out, unl
 </span>let tree = qrace_control::qasm::parse("qubit q;h q;")?;
 assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
 <span class="boring">}</span></code></pre>
+<p><code>qasm::parse_partly</code> reads a text that is still being written. It gives the tree of the statements that parse, and for
+each of the others where it is and what is wrong with it. The body of a calibration is one of them as a whole.</p>
 <p>In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
 <code>@qrace.clock q0.ro</code> is the keyword <code>qrace</code> and the command <code>.clock q0.ro</code> there, and the
 keyword <code>qrace.clock</code> and the command <code>q0.ro</code> anywhere else.</p>
@@ -13802,7 +13883,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.6
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.7
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -14960,7 +15041,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.6")
+    implementation("io.github.qrace-org:qrace-control:2027.1.7")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16351,7 +16432,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.6</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.7</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16397,7 +16478,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.6</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.7</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18671,7 +18752,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.6")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.7")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -21046,6 +21127,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <ul>
 <li>Durations in <code>dt</code>, <code>stretch</code> and <code>durationof</code>, which depend on the device, but for those of a gate or a <code>box</code>.</li>
 <li>Integers of more than 64 bits.</li>
+<li>A <code>for</code> over the bits of a register.</li>
 </ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
@@ -21055,7 +21137,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
-<li>A language server for OpenQASM 3, for editors.</li>
+<li>An extension for VS Code, which starts <code>qrace lsp</code> and colours a program.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -21085,14 +21167,32 @@ one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202716---2027-01-02"><a class="header" href="#202716---2027-01-02">[2027.1.6] - 2027-01-02</a></h2>
+<h2 id="202717---2027-01-02"><a class="header" href="#202717---2027-01-02">[2027.1.7] - 2027-01-02</a></h2>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>: <code>qrace lsp</code> serves an editor: it finds the mistakes in an OpenQASM 3 program, finishes words, shows how a name is
+declared, renames it, and formats.</li>
+<li><strong>qrace-sdk</strong> in Rust: <code>evaluator::find_mistakes</code> gives the statements that a run would refuse, and not the first alone.</li>
+<li><strong>qrace-control</strong> in Rust: <code>qasm::parse_partly</code> reads the statements that parse, and says what is wrong with each of the others.</li>
+<li><strong>qrace-control</strong> in Rust: <code>to_string</code> writes a type of a syntax tree.</li>
+<li>JavaScript: <code>@qrace/language-server</code> is that server in WebAssembly, for an editor in a page.</li>
+<li><strong>qrace-control</strong> and <strong>qrace-sdk</strong> in Rust compile to WebAssembly, without the serial port of an SPI rack and without <code>Provider</code>.
+Simulations there take a <code>seed</code>, as those without one may repeat.</li>
+</ul>
+<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>: a <code>for</code> over bits is refused as what is not evaluated yet, and no longer as a mistake.</li>
+<li><strong>qrace-sdk</strong>: the documentation named a function <code>pow(a, b)</code>, which OpenQASM 3 programs cannot call: the word is that of the
+modifier. <code>a ** b</code> is the power.</li>
+</ul>
+<h2 id="202716---2027-01-02"><a class="header" href="#202716---2027-01-02">[2027.1.6] - 2027-01-02</a></h2>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.
 It showed the name of the object, or the drawing as text.</li>
 </ul>
 <h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li>Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.</li>
 </ul>
@@ -21102,7 +21202,7 @@ It showed the name of the object, or the drawing as text.</li>
 four were only compiled.</li>
 </ul>
 <h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
-<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
+<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
 <ul>
 <li>Go and Swift: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> have
 a changelog, the documentation, examples and tests of their own. Each was only the code and a README.</li>
@@ -21112,7 +21212,7 @@ a changelog, the documentation, examples and tests of their own. Each was only t
 <li>Go: <strong>qrace-sdk</strong> is imported as <code>qrace "github.com/qrace-org/qrace-go/sdk"</code>, beside <code>control</code> and <code>tuner</code>, where it was the root
 of the module. Nothing else in a program changes.</li>
 </ul>
-<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
 which made a calibration take several times as long and moved what was read.</li>
@@ -21120,7 +21220,7 @@ which made a calibration take several times as long and moved what was read.</li
 partly a port of, with their authors and licences. It left them out.</li>
 </ul>
 <h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
-<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
+<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
 <ul>
 <li>R: the packages run on macOS too, on Apple silicon.</li>
 <li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
@@ -21148,7 +21248,7 @@ finds the curve of more couplers. Its dataset is NaN at the frequencies that a c
 <li><strong>qrace-tuner</strong> in Rust: <code>SpiConfig</code> and <code>SpiDac</code> are those of <code>qrace_control::spirack</code>, read by <code>parse_spi_config</code> and
 <code>read_spi_config</code>. The other languages read them as before.</li>
 </ul>
-<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
+<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
 <ul>
 <li>Rust: <code>qrace-control</code>, <code>qrace-twin</code> and <code>qrace-tuner</code> have a README on crates.io, and that of <code>qrace</code> has an example.</li>
 <li><strong>qrace-tuner</strong> writes into <code>results.json</code> at once that the qubits of a coupler parked elsewhere are to be calibrated again.
@@ -21157,7 +21257,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
 <p>The same code as 2027.1.1, under a new number.</p>
 <h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
-<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
+<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
@@ -21169,7 +21269,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
 </ul>
-<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
+<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
 <li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
@@ -21179,7 +21279,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
+<h3 id="added-6"><a class="header" href="#added-6">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
@@ -21351,7 +21451,7 @@ the repository’s own <code>release.yml</code>, which fetches the package by it
 and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
 with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.6 is <code>v0.2701.6</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.7 is <code>v0.2701.7</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
@@ -21453,6 +21553,9 @@ npm run build
 npm test
 npm run test:package   # the example, run from the package installed apart from the checkout
 npm run test:twin      # circuits on qrace-control's twin, with its package
+cd language-server     # the language server for a page, in WebAssembly
+npm run build
+npm test
 </code></pre>
 <p>A change to the C ABI or to <code>bindings/csharp</code> passes those of the C# package, with the .NET 8 SDK:</p>
 <pre><code class="language-shell">cd bindings/csharp
