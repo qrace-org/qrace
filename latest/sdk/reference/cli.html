@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
+            window.path_to_searchindex_js = "../../searchindex-4c1da8af.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-326c95ba.js"></script>
+        <script src="../../toc-3ad0d1ad.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -181,11 +181,12 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h1 id="the-qrace-command"><a class="header" href="#the-qrace-command">The qrace command</a></h1>
-<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.</p>
+<p><code>qrace</code> draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, helps an editor with one, and
+calibrates a chip.</p>
 <p>The <a href="python.html">Python wheel</a> installs it, and so does Rust:</p>
 <pre><code class="language-bash">cargo install --path crates/interface/cli
 </code></pre>
-<p>Each command but <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
+<p>Each command but <code>qrace lsp</code> and <code>qrace tuner</code> takes the file of a program, or <code>-</code> to read what is piped in:</p>
 <pre><code class="language-bash">cat examples/bell.qasm | qrace draw -
 </code></pre>
 <p>An OpenQASM 2 program is read as <a href="circuit.html#openqasm-2">the OpenQASM 3 it is converted to</a>, so <code>qrace fmt</code>
@@ -314,6 +315,9 @@ where it has any between two statements.</p>
 </div>
 <p>Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.</p>
+<h2 id="qrace-lsp"><a class="header" href="#qrace-lsp">qrace lsp</a></h2>
+<p>Serves an editor: finds the mistakes in a program, finishes words, and shows what a name is. An editor starts it, as <a href="language-server.html">the
+language server</a> says, and it ends with the editor.</p>
 <h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace tuner</a></h2>
 <p>Calibrates a chip with <a href="../../tuner/reference/session.html">qrace-tuner</a>: runs a node and the nodes it
 depends on, and prints each as it starts and what it found as it ends, in SI units.</p>
@@ -390,7 +394,7 @@ line and column, as a compiler gives one:</p>
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                             </a>
 
-                            <a rel="next prefetch" href="../../sdk/reference/c.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                            <a rel="next prefetch" href="../../sdk/reference/language-server.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                                 <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                             </a>
 
@@ -404,7 +408,7 @@ line and column, as a compiler gives one:</p>
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
                     </a>
 
-                    <a rel="next prefetch" href="../../sdk/reference/c.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                    <a rel="next prefetch" href="../../sdk/reference/language-server.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
                         <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
                     </a>
             </nav>

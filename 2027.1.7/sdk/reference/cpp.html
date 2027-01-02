@@ -1,0 +1,649 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>C++ - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-4c1da8af.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-3ad0d1ad.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="c"><a class="header" href="#c">C++</a></h1>
+<p>The package builds, draws and simulates circuits in C++17, and fits them to a device. Its names are
+Qiskit’s, spelled as they are in Python: <code>measure_all</code>, <code>QuantumCircuit</code>.</p>
+<blockquote>
+<p>Every release has this package: <a href="../../installing.html">Installing</a> says how to get it.</p>
+</blockquote>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    qrace::QuantumCircuit circuit(2, 2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure({0, 1}, {0, 1});
+    std::cout &lt;&lt; circuit.draw() &lt;&lt; "\n";
+
+    qrace::SimulationOptions options;
+    options.shots = 1000;
+    for (const auto&amp; [bits, count] : qrace::simulate(circuit, options).get_counts()) {
+        std::cout &lt;&lt; bits &lt;&lt; ": " &lt;&lt; count &lt;&lt; "\n";
+    }
+
+    std::cout &lt;&lt; circuit.to_qasm();
+}
+</code></pre>
+<p>It needs a compiler for C++17, on Linux with glibc 2.34 or later (x86_64 or arm64), as RHEL 9 has, or on macOS
+(arm64).</p>
+<p>A package can be made from the repository too, for the system it is made on, with Rust:</p>
+<pre><code class="language-bash">bindings/cpp/scripts/build-package.sh
+</code></pre>
+<p>That puts an archive in <code>bindings/cpp/packages</code>, and says its name. In it is one folder, with the headers, the shared
+library and files for pkg-config and CMake. Unpack it where you keep such things, in a path without spaces, and name
+its <code>lib/pkgconfig</code> to pkg-config:</p>
+<pre><code class="language-bash">export PKG_CONFIG_PATH=&lt;the unpacked folder&gt;/lib/pkgconfig
+</code></pre>
+<pre><code class="language-bash">c++ -std=c++17 bell.cpp -o bell $(pkg-config --cflags --libs qrace)
+</code></pre>
+<p>With CMake, name the unpacked folder in <code>CMAKE_PREFIX_PATH</code>, as in
+<code>cmake -B build -DCMAKE_PREFIX_PATH=&lt;the unpacked folder&gt;</code>, and link the target it finds:</p>
+<pre><code class="language-cmake">cmake_minimum_required(VERSION 3.16)
+project(bell CXX)
+
+find_package(qrace REQUIRED)
+add_executable(bell bell.cpp)
+target_link_libraries(bell PRIVATE qrace::qrace)
+</code></pre>
+<p>The program finds the library in the unpacked folder when it runs. The program above is
+<code>bindings/cpp/examples/bell.cpp</code>.</p>
+<h3 id="in-a-notebook"><a class="header" href="#in-a-notebook">In a notebook</a></h3>
+<p>A Jupyter notebook, with a kernel for C++17, is told where the unpacked folder is before a cell has <code>#include &lt;qrace.hpp&gt;</code>. The
+library ends in <code>.dylib</code> on macOS. With xeus-cling, that is a cell of its own:</p>
+<pre><code class="language-c++">#pragma cling add_include_path("&lt;the unpacked folder&gt;/include")
+#pragma cling load("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so")
+</code></pre>
+<p>With xeus-cpp, set <code>CPLUS_INCLUDE_PATH=&lt;the unpacked folder&gt;/include</code> before Jupyter is started, and load the library:</p>
+<pre><code class="language-c++">#include &lt;CppInterOp/CppInterOp.h&gt;
+Cpp::LoadLibrary("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so");
+</code></pre>
+<p>A circuit at the end of a cell is <a href="drawing.html#in-a-notebook">shown as SVG</a> by xeus-cling. In xeus-cpp, include
+<code>&lt;xcpp/xdisplay.hpp&gt;</code> and call <code>xcpp::display(circuit)</code>.</p>
+<p>On Linux on arm64, take xeus-cpp, and add <code>"-mno-outline-atomics"</code> to the <code>argv</code> in the kernel’s <code>kernel.json</code>, without which it
+finds no atomic operations. xeus-cling 0.13 of conda-forge does not start there.</p>
+<h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
+<p><a href="circuit.html">Circuits</a> says what each method does. In C++ they are:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>QuantumCircuit circuit(num_qubits, num_clbits)</code></td><td>Each is 0 if left out</td></tr>
+<tr><td><code>QuantumCircuit::from_qasm(text)</code>, <code>QuantumCircuit::from_qasm_file(path)</code></td><td>The circuit a program is</td></tr>
+<tr><td><code>h</code>, <code>x</code>, <code>y</code>, <code>z</code>, <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code>, <code>sx</code>, <code>id</code>, <code>p</code>, <code>rx</code>, <code>ry</code>, <code>rz</code>, <code>u</code>, <code>cx</code>, <code>cy</code>, <code>cz</code>, <code>ch</code>, <code>cp</code>, <code>crx</code>, <code>cry</code>, <code>crz</code>, <code>cu</code>, <code>swap</code>, <code>ccx</code>, <code>cswap</code></td><td>The gates, with <a href="circuit.html#gates">Qiskit’s order of arguments</a>: <code>rz(phi, qubit)</code></td></tr>
+<tr><td><code>append(name, angles, qubits)</code></td><td>A gate by its name</td></tr>
+<tr><td><code>measure(qubits, clbits)</code></td><td>A qubit into a bit, or a list of qubits into a list of bits</td></tr>
+<tr><td><code>measure_all()</code>, <code>reset(qubit)</code></td><td></td></tr>
+<tr><td><code>barrier({0, 1})</code>, <code>barrier()</code></td><td>On these qubits, or on all of them</td></tr>
+<tr><td><code>delay(duration, qubits, unit)</code></td><td>A qubit or a list of them, and <code>"ns"</code>, <code>"us"</code>, <code>"ms"</code> or <code>"s"</code></td></tr>
+<tr><td><code>add_quantum_register(size, name)</code>, <code>add_classical_register(size, name)</code></td><td></td></tr>
+<tr><td><code>num_qubits()</code>, <code>num_clbits()</code>, <code>parameters()</code></td><td></td></tr>
+<tr><td><code>qregs()</code>, <code>cregs()</code></td><td>A list of <code>Register</code>, each with a <code>name</code> and a <code>size</code></td></tr>
+<tr><td><code>rx("2 * theta", 0)</code>, <code>append_expressions(name, angles, qubits)</code></td><td>A gate whose angles are the text of expressions with <a href="circuit.html#parameters">parameters in it</a></td></tr>
+<tr><td><code>assign_parameters(values)</code></td><td>A new circuit, with the values of a <code>std::map</code></td></tr>
+<tr><td><code>compose(other, qubits, clbits)</code>, <code>inverse()</code>, <code>control(num_ctrl_qubits)</code>, <code>power(exponent)</code></td><td>A new circuit, <a href="circuit.html#circuits-of-circuits">made of others</a>: <code>circuit.compose(other, {2, 0})</code>. One control is added if no number is given</td></tr>
+<tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td></td></tr>
+<tr><td><code>count_ops()</code></td><td>A <code>std::map</code> of names and numbers</td></tr>
+<tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
+<tr><td><code>draw()</code>, <code>draw({100})</code></td><td>The circuit as <a href="drawing.html">text</a>, in lines of 100 characters. -1 is one line, however long</td></tr>
+<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code>. <a href="drawing.html#in-a-notebook">A notebook</a> shows a circuit so</td></tr>
+<tr><td><code>draw_latex(options)</code></td><td>The circuit as <a href="drawing.html#as-latex">LaTeX</a>, for a paper. <code>LatexOptions</code> has a <code>fold</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A list of qubits is written <code>{0, 1}</code>, or is any container of whole numbers, such as a <code>std::vector&lt;int&gt;</code>. One qubit is
+a list too. A <code>double</code> is no qubit: <code>rz(0, 0.5)</code>, whose arguments are the wrong way round, does not compile.</p>
+<p><code>format_qasm(text)</code> formats a program, and <code>convert_qasm2(text)</code> writes an OpenQASM 2 program as OpenQASM 3.</p>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    const auto circuit = qrace::QuantumCircuit::from_qasm("input float theta; qubit q; rx(theta) q;");
+    std::map&lt;std::string, double&gt; values;
+    values["theta"] = 1.5;
+    std::cout &lt;&lt; circuit.assign_parameters(values).draw();
+}
+</code></pre>
+<h2 id="simulating"><a class="header" href="#simulating">Simulating</a></h2>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    qrace::QuantumCircuit circuit(2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.measure_all();
+
+    qrace::Relaxation relaxation;
+    relaxation.t1 = 50e-6;
+    relaxation.t2 = 70e-6;
+    relaxation.gate_seconds = 20e-9;
+    qrace::NoiseModel noise;
+    noise.depolarizing = 0.001;
+    noise.relaxation = relaxation;
+
+    qrace::SimulationOptions options;
+    options.shots = 1000;
+    options.seed = 7;
+    options.noise = noise;
+    const auto result = qrace::simulate(circuit, options);
+    std::cout &lt;&lt; result.get_counts().at("00") &lt;&lt; "\n";
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Option</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>shots</code></td><td>How many times the circuit is run: 1024 if left out</td></tr>
+<tr><td><code>seed</code></td><td>What the random numbers start from. <code>result.seed()</code> is the one a run had</td></tr>
+<tr><td><code>max_qubits</code></td><td>The most qubits a circuit may use, unless its gates are Clifford gates alone: 28 if left out</td></tr>
+<tr><td><code>noise</code></td><td>A <a href="simulator.html#noise">noise model</a>: <code>bit_flip</code>, <code>phase_flip</code>, <code>depolarizing</code>, <code>depolarizing_two_qubit</code>, <code>depolarizing_pair</code>, <code>readout_0_as_1</code>, <code>readout_1_as_0</code>, <code>relaxation</code>, <code>local</code></td></tr>
+<tr><td><code>noise-&gt;local</code></td><td>The <a href="simulator.html#noise-of-some-gates-or-qubits">noise of some gates or qubits</a>: a vector of <code>LocalNoise{noise, "cx", {0, 1}}</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>Counts</code> is a <code>std::map&lt;std::string, std::int64_t&gt;</code>. <code>draw_histogram_svg(counts, options)</code> draws one as an
+<a href="drawing.html#a-histogram-of-counts">SVG chart</a>: that of a simulation, or any other.
+<code>draw_histogram_of_runs_svg({{"ideal", ideal}, {"noisy", noisy}}, options)</code> compares up to 4 runs. <code>HistogramOptions</code> has a
+<code>scale</code>, a <code>theme</code> and <code>should_show_probabilities</code>.</p>
+<h3 id="in-a-program-that-does-other-work"><a class="header" href="#in-a-program-that-does-other-work">In a program that does other work</a></h3>
+<p><code>simulate</code>, <code>get_statevector</code>, <code>get_expectation_value</code>, <code>estimate_expectation_value</code>, <code>get_gradient</code> and <code>transpile</code> may
+take long, and work until they are done. <code>std::async</code> puts one on another thread:</p>
+<pre><code class="language-cpp">#include &lt;future&gt;
+#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    qrace::QuantumCircuit circuit(1);
+    circuit.h(0);
+    circuit.measure_all();
+
+    auto result = std::async(std::launch::async, [circuit] { return qrace::simulate(circuit); });
+    circuit.x(0);  // The simulation has a copy.
+    std::cout &lt;&lt; result.get().shots() &lt;&lt; "\n";
+}
+</code></pre>
+<p>Any number of threads may use one object at the same time, as long as each calls <code>const</code> methods of it, or gives it to a
+function that takes it as <code>const</code>. While one thread changes a circuit, no other may use it: give the other a copy. A
+simulation cannot be stopped once it runs.</p>
+<h2 id="states-and-observables"><a class="header" href="#states-and-observables">States and observables</a></h2>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    qrace::QuantumCircuit circuit(2);
+    circuit.h(0);
+    circuit.cx(0, 1);
+
+    const auto state = qrace::get_statevector(circuit);
+    const auto observable = qrace::SparsePauliOp::from_list({{"ZZ", 1}, {"XX", 0.5}});
+    for (const auto&amp; [bits, probability] : state.probabilities_dict()) {
+        std::cout &lt;&lt; bits &lt;&lt; ": " &lt;&lt; probability &lt;&lt; "\n";
+    }
+    std::cout &lt;&lt; state.expectation_value(observable) &lt;&lt; "\n";
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>get_statevector(circuit)</code></td><td>The <a href="observables.html#from-a-state">state</a> a circuit that measures nothing leaves</td></tr>
+<tr><td><code>Statevector::from_label(label)</code></td><td>A <a href="observables.html#from-a-label">state</a> with a letter a qubit, such as <code>+0</code></td></tr>
+<tr><td><code>state.probabilities()</code></td><td>A <code>std::vector&lt;double&gt;</code></td></tr>
+<tr><td><code>state.amplitudes()</code>, <code>state.amplitude(index)</code></td><td>A <code>std::vector&lt;std::complex&lt;double&gt;&gt;</code>, which takes as much memory again as the state, and one of them</td></tr>
+<tr><td><code>state.probabilities_dict()</code></td><td>A <code>std::map</code> of the values that can be measured, for 20 qubits at most</td></tr>
+<tr><td><code>get_expectation_value(circuit, observable)</code></td><td>What an observable is expected to measure of a circuit, with no state asked for: also of a <a href="observables.html#from-a-circuit">Clifford circuit</a> on up to 10,000 qubits</td></tr>
+<tr><td><code>estimate_expectation_value(circuit, observable, options)</code></td><td>What it is expected to measure <a href="observables.html#on-noisy-qubits">on noisy qubits</a>, or after what the circuit measures: the mean over the shots</td></tr>
+<tr><td><code>state.expectation_value(observable)</code>, <code>get_expectation_value_of_counts(counts, observable)</code></td><td>What an observable is expected to measure</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="gradients"><a class="header" href="#gradients">Gradients</a></h3>
+<p><code>get_gradient</code> gives how fast the value of an observable grows with each parameter, for an optimizer that goes
+downhill:</p>
+<pre><code class="language-cpp">#include &lt;cstddef&gt;
+#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    const auto energy = qrace::SparsePauliOp::from_list({{"ZZ", 1}, {"XI", 0.5}, {"IX", 0.5}});
+    const auto ansatz = qrace::real_amplitudes(2, qrace::Entanglement::linear, 1);
+
+    const auto names = ansatz.parameters();
+    std::map&lt;std::string, double&gt; angles;
+    for (const std::string&amp; name : names) {
+        angles[name] = 0.1;
+    }
+    for (int step = 0; step &lt; 200; step++) {
+        const auto gradient = qrace::get_gradient(ansatz, angles, energy);
+        for (std::size_t index = 0; index &lt; names.size(); index++) {
+            angles[names[index]] -= 0.2 * gradient[index];
+        }
+    }
+    std::cout &lt;&lt; qrace::get_expectation_value(ansatz.assign_parameters(angles), energy) &lt;&lt; "\n";
+}
+</code></pre>
+<p>It is a <code>std::vector&lt;double&gt;</code> with a number a parameter, in the order of <code>circuit.parameters()</code>. Every parameter is
+given a value. <a href="observables.html#gradients">Gradients</a> says which circuits have one.</p>
+<h2 id="ready-made-circuits"><a class="header" href="#ready-made-circuits">Ready-made circuits</a></h2>
+<p><a href="algorithms.html">Ready-made circuits</a> says what each is for. In C++ each is a function that gives a <code>QuantumCircuit</code>:</p>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    const auto oracle = qrace::grover_oracle({"10110"});
+    const auto step = qrace::grover_operator(oracle);
+    const int num_steps = qrace::optimal_num_iterations(1, 5);  // 1 value marked, of the 32 of 5 qubits
+
+    qrace::QuantumCircuit start(5);
+    for (int qubit = 0; qubit &lt; 5; qubit++) {
+        start.h(qubit);
+    }
+    const auto search = start.compose(step.power(num_steps));
+    std::cout &lt;&lt; qrace::get_statevector(search).probabilities_dict().at("10110") &lt;&lt; "\n";
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>qft(num_qubits)</code>, <code>phase_estimation(num_evaluation_qubits, unitary)</code></td><td></td></tr>
+<tr><td><code>grover_oracle(marked_states)</code>, <code>grover_operator(oracle, state_preparation)</code></td><td>The values are texts, as keys of counts. The search starts from every value alike if <code>state_preparation</code> is left out</td></tr>
+<tr><td><code>optimal_num_iterations(num_solutions, num_qubits)</code></td><td>An <code>int</code></td></tr>
+<tr><td><code>real_amplitudes(num_qubits, entanglement, reps)</code>, <code>efficient_su2(num_qubits, entanglement, reps)</code></td><td>The entanglement is <code>Entanglement::reverse_linear</code>, as if left out, <code>linear</code>, <code>circular</code> or <code>full</code>. There are 3 <code>reps</code> if left out</td></tr>
+<tr><td><code>qaoa_ansatz(cost_operator, reps)</code></td><td>The cost is a <code>SparsePauliOp</code>. There is 1 of <code>reps</code> if left out</td></tr>
+<tr><td><code>adder(num_state_qubits)</code>, <code>multiplier(num_state_qubits)</code></td><td></td></tr>
+<tr><td><code>prepare_state(amplitudes)</code></td><td>A <code>std::vector&lt;std::complex&lt;double&gt;&gt;</code>, such as what <code>state.amplitudes()</code> gives</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="fitting-a-circuit-to-a-device"><a class="header" href="#fitting-a-circuit-to-a-device">Fitting a circuit to a device</a></h2>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    qrace::QuantumCircuit circuit(3);
+    circuit.h(0);
+    circuit.cx(0, 1);
+    circuit.cx(0, 2);
+    circuit.measure_all();
+
+    const qrace::Target target(3, {{0, 1}, {1, 2}}, {"rx", "ry", "rz", "cz"});
+    qrace::TranspileOptions options;
+    options.optimization_level = 3;
+    const auto fitted = qrace::transpile(circuit, target, options);
+    std::cout &lt;&lt; fitted.circuit.to_qasm();
+    for (const int qubit : fitted.final_layout) {
+        std::cout &lt;&lt; qubit &lt;&lt; " ";
+    }
+}
+</code></pre>
+<p><a href="transpiler.html">Fitting a circuit to a device</a> says what is done, and what is refused. In C++ it is:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>Target target(num_qubits, coupling_map, basis_gates)</code></td><td>A device of qubits numbered from 0</td></tr>
+<tr><td><code>Target::from_device_config(text)</code></td><td>The one a device configuration of qrace-control describes, in JSON or YAML</td></tr>
+<tr><td><code>target.qubits()</code>, <code>target.coupling_map()</code></td><td>The numbers of its qubits, and the pairs of them a gate can be on</td></tr>
+<tr><td><code>transpile(circuit, target, options)</code></td><td>The <code>circuit</code>, on hardware qubits, its <code>initial_layout</code> and its <code>final_layout</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The options are <code>optimization_level</code>, from 0 to 3 and 2 if left out, <code>initial_layout</code>, a list of the target’s qubits,
+and <code>should_reset_qubits</code>, which is <code>true</code> if left out.</p>
+<p>qrace-control <a href="../running-on-hardware.html">runs the fitted circuit</a> and gives, for each bit, a 0 or a 1 for every
+measurement into it, shot by shot. <code>get_counts_of_shots</code> counts them under the keys a simulation has:</p>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+#include &lt;map&gt;
+#include &lt;string&gt;
+#include &lt;vector&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    const auto circuit =
+        qrace::QuantumCircuit::from_qasm("bit[2] c; c[0] = measure $0; c[1] = measure $1;");
+    std::map&lt;std::string, std::vector&lt;double&gt;&gt; measured;
+    measured["c[0]"] = {0, 1, 1};
+    measured["c[1]"] = {0, 0, 1};
+    for (const auto&amp; [bits, count] : qrace::get_counts_of_shots(circuit, measured)) {
+        std::cout &lt;&lt; bits &lt;&lt; ": " &lt;&lt; count &lt;&lt; "\n";
+    }
+}
+</code></pre>
+<p>The circuit is the one that ran, that of <code>transpile</code>.</p>
+<h2 id="running-on-a-backend"><a class="header" href="#running-on-a-backend">Running on a backend</a></h2>
+<p>A <a href="provider.html">backend</a> is a quantum computer that takes circuits as jobs, through a server at any address:</p>
+<pre><code class="language-cpp ignore">const qrace::Provider provider("http://localhost:8012/api/v1", "my-token");
+const auto backend = provider.get_backend("sim_2q");
+qrace::RunOptions options;
+options.shots = 1000;
+const auto job = backend.run(qrace::transpile(circuit, backend.target()).circuit, options);
+for (const auto&amp; [bits, count] : job.result().get_counts()) {
+    std::cout &lt;&lt; bits &lt;&lt; ": " &lt;&lt; count &lt;&lt; "\n";
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>Provider(url, token)</code></td><td>The cloud, and a token from its page Tokens</td></tr>
+<tr><td><code>Provider::with_key(url, client, key_file)</code></td><td><a href="provider.html#straight-to-a-runner">A runner itself</a>, with a private key it knows the public one of</td></tr>
+<tr><td><code>provider.for_user(user)</code></td><td>The same runner for one of your own users</td></tr>
+<tr><td><code>provider.backends()</code>, <code>provider.get_backend(name)</code></td><td>The backends it knows, or the one of a name</td></tr>
+<tr><td><code>provider.job(job_id)</code></td><td>A job that was sent before</td></tr>
+<tr><td><code>provider.projects()</code>, <code>provider.requests()</code></td><td>Each <code>Project</code> <a href="provider.html#projects-and-their-time">with the time left</a>, and each <code>Request</code>, with the answer</td></tr>
+<tr><td><code>provider.create_time_request(project_id, qpu_seconds, reason)</code></td><td>Asks for more time, and gives the request’s id</td></tr>
+<tr><td><code>backend.name()</code>, <code>version()</code>, <code>description()</code>, <code>num_qubits()</code>, <code>is_online()</code>, <code>is_simulator()</code></td><td>What the server said of it</td></tr>
+<tr><td><code>backend.target()</code></td><td>Its gates and couplings, asked of the server</td></tr>
+<tr><td><code>backend.run(circuits, options)</code></td><td>Sends one circuit or a <code>std::vector</code> of them as one <code>Job</code>, 1024 shots each unless the <code>RunOptions</code> say otherwise, <a href="provider.html#shots-points-and-signals">measured</a> as their <code>meas_level</code> and <code>meas_return</code> say. The <code>project_id</code> is <a href="provider.html#projects-and-their-time">the project</a> whose time it takes</td></tr>
+<tr><td><code>backend.booking_rules()</code></td><td>A <code>BookingRules</code>: <a href="provider.html#bookings">what a booking may be</a></td></tr>
+<tr><td><code>backend.bookings()</code>, <code>backend.my_bookings()</code></td><td>The bookings that have not ended, or your own, each a <code>Booking</code></td></tr>
+<tr><td><code>backend.create_booking(starts_at, ends_at)</code>, <code>backend.change_booking(booking_id, starts_at, ends_at)</code>, <code>backend.cancel_booking(booking_id)</code></td><td>Books the backend and gives the booking’s id, moves the booking, or cancels it. The times are those of <code>std::chrono::system_clock</code></td></tr>
+<tr><td><code>job.job_id()</code>, <code>job.status()</code></td><td>Its id, and how far it is: a <code>JobStatus</code></td></tr>
+<tr><td><code>is_final(status)</code></td><td>Whether a job of the status has ended</td></tr>
+<tr><td><code>job.wait()</code>, <code>job.wait(timeout)</code></td><td>The <code>JobStatus</code> once it has ended, or the <code>std::chrono</code> duration is over</td></tr>
+<tr><td><code>job.result()</code></td><td>Waits for its end, and gives a <code>JobResult</code></td></tr>
+<tr><td><code>job.data()</code>, <code>job.save_data(path)</code></td><td>Waits for its end, and gives <a href="provider.html#the-data-of-a-job">all that it measured</a> as <code>JobData</code>, or saves it</td></tr>
+<tr><td><code>job.cancel()</code></td><td>Asks the backend to cancel it</td></tr>
+<tr><td><code>result.shots()</code>, <code>result.get_counts(circuit = 0)</code></td><td>How many times each circuit was run, and what one of them measured</td></tr>
+<tr><td><code>result.get_memory(circuit = 0)</code></td><td>The bits of each shot, in the order they were run</td></tr>
+<tr><td><code>result.get_points(circuit = 0)</code></td><td>At measurement levels 1 and 0, the points of each measured bit, as <code>std::complex&lt;double&gt;</code> numbers</td></tr>
+<tr><td><code>JobData::read(path)</code></td><td>The data of a job that <code>save_data</code> saved</td></tr>
+<tr><td><code>data.measurements()</code></td><td>Each <code>Measurement</code>: its <code>circuit()</code>, <code>qubit()</code>, <code>clbit()</code>, <code>points()</code>, and the <code>frequency()</code> and <code>start()</code> of a signal</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>wait()</code> blocks until the job has ended: give it a timeout, and call it again, where the program has other things to see
+to meanwhile.</p>
+<h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
+<p>What the library refuses is thrown as a <code>qrace::Error</code>:</p>
+<pre><code class="language-cpp">#include &lt;iostream&gt;
+
+#include &lt;qrace.hpp&gt;
+
+int main() {
+    try {
+        qrace::QuantumCircuit::from_qasm("qubit q;\nh q");
+    } catch (const qrace::Error&amp; error) {
+        std::cout &lt;&lt; error.line() &lt;&lt; ":" &lt;&lt; error.column() &lt;&lt; ": " &lt;&lt; error.what() &lt;&lt; "\n";
+    }
+}
+</code></pre>
+<p><code>line()</code> and <code>column()</code> are where in a program the mistake is, from 1, and 0 if it is in none. <code>kind()</code> is
+<code>ErrorKind::invalid_input</code>, <code>ErrorKind::unsupported</code>, <code>ErrorKind::connection_error</code>, of a connection that failed,
+<code>ErrorKind::timeout</code>, of a server that did not answer in time, <code>ErrorKind::backend_error</code>, a failure that the server or
+the backend reports, such as a failed job, or <code>ErrorKind::internal_error</code>, a fault of qrace’s own.</p>
+<p>An argument that is a mistake in the program that calls is a <code>std::invalid_argument</code>, whose message names it: a qubit
+or a number of shots below 0, a number that does not fit, or a text with a zero character in it.</p>
+<h2 id="copies-and-memory"><a class="header" href="#copies-and-memory">Copies and memory</a></h2>
+<p>A <code>QuantumCircuit</code>, a <code>SparsePauliOp</code> and a <code>Target</code> are values, as a <code>std::vector</code> is: a copy is apart from what it was
+copied from, and what one holds is given back when it is destroyed. Take a circuit as a <code>const QuantumCircuit&amp;</code> where
+no copy is needed.</p>
+<p>A <code>Statevector</code> can be moved, and not copied: one of 20 qubits takes 16 MiB, and one of 28 takes 4 GiB. What was moved
+from is not to be used but to be given another value: the library refuses it with an <code>Error</code>.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../sdk/reference/java.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../sdk/reference/swift.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../sdk/reference/java.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../sdk/reference/swift.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

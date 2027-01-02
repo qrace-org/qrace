@@ -38,10 +38,10 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
+            window.path_to_searchindex_js = "../../searchindex-4c1da8af.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../../toc-326c95ba.js"></script>
+        <script src="../../toc-3ad0d1ad.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -210,7 +210,7 @@ for run in try await session.tune("rabi_oscillations") {
 }
 print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 </code></pre>
-<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.6/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. The twin is that of qrace-control’s package, whose types are
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.7/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. The twin is that of qrace-control’s package, whose types are
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
@@ -266,7 +266,7 @@ varying fastest; <code>shape</code> is the length of each axis. Its <code>attrib
 text of a JSON object.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>Dataset(contentsOfFolder:)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(_:folder:element:)</code>
-finds in it what the node would. This reads <a href="https://github.com/qrace-org/qrace/tree/v2027.1.6/qrace-tuner/crates/tuner/tests/data/resonator_spectroscopy">one that was recorded</a>
+finds in it what the node would. This reads <a href="https://github.com/qrace-org/qrace/tree/v2027.1.7/qrace-tuner/crates/tuner/tests/data/resonator_spectroscopy">one that was recorded</a>
 on a chip, run from <code>two_transmons</code>:</p>
 <pre><code class="language-swift">import QraceTuner
 

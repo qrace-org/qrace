@@ -38,10 +38,10 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-0da4403a.js";
+            window.path_to_searchindex_js = "../searchindex-4c1da8af.js";
         </script>
         <!-- Start loading toc.js asap -->
-        <script src="../toc-326c95ba.js"></script>
+        <script src="../toc-3ad0d1ad.js"></script>
     </head>
     <body>
     <div id="mdbook-help-container">
@@ -221,13 +221,13 @@ names a path into another’s folder. These are the dependencies there may be:</
 <p>What one calls from a program is here. What one starts and leaves running, as a server, is in the application
 <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>, which uses these components as anybody does: from their packages.</p>
 <h2 id="languages"><a class="header" href="#languages">Languages</a></h2>
-<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/capabilities.toml"><code>capabilities.toml</code></a> lists what each
+<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.7/capabilities.toml"><code>capabilities.toml</code></a> lists what each
 does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
 language lacks the test:</p>
 <pre><code class="language-shell">uv run --project tools tools/check_capabilities.py
 </code></pre>
 <h2 id="notices"><a class="header" href="#notices">Notices</a></h2>
-<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
+<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.7/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
 the libraries it is built with. Write it again when a <code>Cargo.lock</code> changes, or its CI fails:</p>
 <pre><code class="language-shell">uv run --project tools tools/notices/write_notice.py
 </code></pre>
@@ -321,7 +321,7 @@ the repository’s own <code>release.yml</code>, which fetches the package by it
 and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
 with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.6 is <code>v0.2701.6</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.7 is <code>v0.2701.7</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
