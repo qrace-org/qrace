@@ -48,7 +48,8 @@ mod values;
 pub use device::Device;
 pub use evaluate::{
     MAX_REGISTER_MEMBERS, Runner, evaluate, evaluate_after_another, evaluate_and_note_roundings,
-    evaluate_moved, evaluate_static, evaluate_within, find_registers, get_registers,
+    evaluate_briefly, evaluate_moved, evaluate_static, evaluate_within, find_registers,
+    get_registers,
 };
 pub use evaluation::{
     Branch, Condition, Evaluation, Gate, Instruction, Operation, Register, Registers, get_names,

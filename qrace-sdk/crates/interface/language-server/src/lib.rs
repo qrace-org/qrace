@@ -30,6 +30,7 @@
 mod browser;
 mod completion;
 mod document;
+mod drawing;
 mod names;
 mod server;
 mod text;

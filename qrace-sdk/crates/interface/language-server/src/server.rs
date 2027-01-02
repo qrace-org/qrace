@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 
 use crate::completion::get_completions;
 use crate::document::Document;
+use crate::drawing::Page;
 use crate::text::Place;
 
 // What the protocol numbers.
@@ -170,6 +171,15 @@ impl Server {
                 let Of { text_document } = read(params)?;
                 Ok(self.find(&text_document)?.format().into())
             }
+            // Not of the protocol, so its name starts with the server's.
+            "qrace/draw" => {
+                let Draw {
+                    text_document,
+                    theme,
+                    width,
+                } = read(params)?;
+                Ok(self.find(&text_document)?.draw(theme, width))
+            }
             _ => Err(Refusal::new(
                 METHOD_NOT_FOUND,
                 format!("there is no method '{method}'"),
@@ -273,6 +283,15 @@ struct Rename {
     text_document: DocumentId,
     position: Place,
     new_name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Draw {
+    text_document: DocumentId,
+    #[serde(default)]
+    theme: Page,
+    width: Option<f64>,
 }
 
 fn read<T: DeserializeOwned>(params: Value) -> Result<T, Refusal> {

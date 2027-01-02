@@ -11,6 +11,7 @@ The language server helps an editor with OpenQASM 3 programs. It speaks the
 | Definition, references, rename | Of the names that the program declares |
 | Outline | The registers, variables, gates and subroutines of the program |
 | Formatting | As [`qrace fmt`](cli.md#qrace-fmt) does |
+| Drawing | The circuit of the program, as [a request of its own](#the-drawing-of-a-circuit) |
 
 What running would refuse is looked for [up to the first mistake that others may come from](evaluation.md), and up to the
 first statement that does not parse. Of a program with inputs, and of what depends on a measurement, [`qrace draw` and
@@ -18,6 +19,27 @@ first statement that does not parse. Of a program with inputs, and of what depen
 
 Names are not checked in a calibration, which may use the ports and frames that a device declares, nor in a program that
 includes a file of its own. Of an OpenQASM 2 program only its syntax is checked, and formatting makes it OpenQASM 3.
+
+## The drawing of a circuit
+
+The request `qrace/draw` gives the circuit of an open program as SVG, for an editor that shows it beside the program:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "qrace/draw",
+ "params": {"textDocument": {"uri": "file:///bell.qasm"}, "theme": "dark", "width": 600}}
+```
+
+| Parameter | |
+|---|---|
+| `theme` | `light`, unless given, or `dark` |
+| `width` | The most that a row of the circuit is wide, in the units of the SVG: a longer circuit goes on in a row below. Without it there is one row |
+
+The result has either the `svg`, one `<svg>` element, or the `reason` why there is none, for a person to read: `{"reason": "there
+are no gates to draw"}`. That is the reason for a program of pulses alone, and the pulses of a program with gates are left out.
+A program with a mistake in it has the mistake as its reason, with its line.
+
+An editor waits for the answer, so a circuit of more than 1,000 gates or 100 qubits is not drawn. [`draw_svg`](drawing.md) draws
+those.
 
 ## In an editor
 

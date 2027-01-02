@@ -40,6 +40,19 @@ test("a program is formatted", () => {
   assert.equal(JSON.parse(answer).result[0].newText, "qubit q;\nh q;\n");
 });
 
+test("a circuit is drawn, or the reason is given why it is not", () => {
+  const server = new LanguageServer();
+  const draw = (text) => {
+    open(server, text);
+    const params = { textDocument: { uri: URI }, theme: "dark", width: 400 };
+    const [answer] = send(server, { id: 1, method: "qrace/draw", params });
+    return JSON.parse(answer).result;
+  };
+
+  assert.match(draw("qubit q; reset q;").svg, /^<svg /);
+  assert.deepEqual(draw("qubit q;"), { reason: "there are no gates to draw" });
+});
+
 test("two servers know nothing of each other", () => {
   const server = new LanguageServer();
   open(new LanguageServer(), "qubit q;");

@@ -21,6 +21,7 @@ use qrace_control::qasm::{self, Program, Unparsed};
 use qrace_control::{Error, ErrorKind};
 use serde_json::{Value, json};
 
+use crate::drawing::{Page, draw};
 use crate::names::{Names, Symbol, SymbolKind, find_names};
 use crate::text::{Lines, Place, Range};
 use crate::words::{find_built_in, is_built_in};
@@ -249,6 +250,14 @@ impl Document {
                 vec![get_edit(range, &formatted)]
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// The circuit of the program as `svg`, or the `reason` why there is none.
+    pub(crate) fn draw(&self, page: Page, width: Option<f64>) -> Value {
+        match draw(&self.text, page, width) {
+            Ok(svg) => json!({"svg": svg}),
+            Err(reason) => json!({"reason": reason}),
         }
     }
 

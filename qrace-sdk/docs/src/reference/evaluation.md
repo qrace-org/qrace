@@ -12,7 +12,8 @@ let evaluation = qrace::evaluator::evaluate(&program)?;
 
 `evaluate` stops at the first mistake. `find_mistakes` goes on, for an editor to show up to 20 while a program is written. It
 stops where what follows may depend on the mistake: after any statement but a gate, a barrier, a reset or a delay. It runs
-10,000 steps at most, and finds nothing in a program with inputs.
+10,000 steps at most, and finds nothing in a program with inputs. `evaluate_briefly` does as `evaluate`, for as many steps as it
+is given.
 
 ## Qubits and bits
 

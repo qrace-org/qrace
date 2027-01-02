@@ -14,6 +14,7 @@
 
 use std::path::Path;
 
+use qrace::{QuantumCircuit, SvgOptions, Theme, draw_svg};
 use qrace_language_server::Server;
 use serde_json::{Value, json};
 
@@ -103,6 +104,21 @@ impl Editor {
     fn get_hover(&mut self, place: (u32, u32)) -> Value {
         let answer = self.ask("textDocument/hover", place, json!({}));
         answer["result"]["contents"]["value"].clone()
+    }
+}
+
+impl Editor {
+    /// The answer to `qrace/draw`, with its `svg` or its `reason`.
+    fn draw(&mut self, options: Value) -> Value {
+        let mut params = options;
+        params["textDocument"] = json!({"uri": URI});
+        request(&mut self.server, "qrace/draw", params)
+    }
+
+    fn get_reason(&mut self) -> String {
+        let answer = self.draw(json!({}));
+        assert!(answer["result"]["svg"].is_null(), "{answer}");
+        answer["result"]["reason"].as_str().unwrap().to_owned()
     }
 }
 
@@ -420,6 +436,90 @@ fn a_program_is_formatted_whole_and_only_if_it_parses() {
         let answer = editor.ask("textDocument/formatting", (0, 0), json!({}));
         assert_eq!(answer["result"], json!([]), "{text}");
     }
+}
+
+#[test]
+fn a_program_is_drawn_for_the_page_and_its_width() {
+    let mut editor = Editor::open(BELL);
+    let bell = QuantumCircuit::from_qasm(BELL).unwrap();
+    let pages = [
+        (json!({}), Theme::Light, None),
+        (json!({"theme": "light", "width": null}), Theme::Light, None),
+        (
+            json!({"theme": "dark", "width": 150}),
+            Theme::Dark,
+            Some(150.0),
+        ),
+    ];
+
+    let mut drawings = Vec::new();
+    for (params, theme, width) in pages {
+        let answer = editor.draw(params);
+
+        let options = SvgOptions {
+            fold: None,
+            width,
+            theme,
+            ..SvgOptions::default()
+        };
+        assert_eq!(answer["result"]["svg"], draw_svg(&bell, &options).unwrap());
+        assert!(answer["result"]["reason"].is_null());
+        drawings.push(answer);
+    }
+    assert_ne!(drawings[0], drawings[2]);
+    let answer = editor.draw(json!({"theme": "blue"}));
+    assert_eq!(answer["error"]["code"], -32602, "{answer}");
+}
+
+#[test]
+fn a_circuit_that_is_not_drawn_has_the_reason() {
+    let pulses = "defcalgrammar \"openpulse\";\ncal { port d0; \
+        frame f = newframe(d0, 5e9, 0.0); play(f, constant(0.5, 40ns)); }";
+    let loops = "qubit q;\nbit c = measure q;\nwhile (c) {\n    c = measure q;\n}\n";
+    let cases = [
+        ("", "there are no gates to draw"),
+        ("qubit[2] q;", "there are no gates to draw"),
+        (pulses, "there are no gates to draw"),
+        (
+            "qubit q;\nhadamard q;",
+            "line 2: there is no gate named 'hadamard'",
+        ),
+        ("qubit q;\nreset q", "line 2: "),
+        (
+            loops,
+            "line 3: this reads a bit whose value is known only in a run",
+        ),
+        (
+            "qubit[101] q; reset q;",
+            "a circuit of more than 100 qubits is not drawn",
+        ),
+    ];
+    let mut editor = Editor::open("");
+    for (program, reason) in cases {
+        editor.change(program);
+
+        let given = editor.get_reason();
+
+        assert!(given.starts_with(reason), "{program}: {given}");
+    }
+}
+
+/// The editor waits while a circuit is drawn.
+#[test]
+fn a_circuit_too_large_for_a_page_is_not_drawn() {
+    let too_large = "a circuit of more than 1000 gates is not drawn";
+    let mut editor = Editor::open("qubit q;\nfor int i in [1:1000] { reset q; }");
+    assert!(editor.draw(json!({}))["result"]["svg"].is_string());
+
+    editor.change("qubit q;\nfor int i in [1:1001] { reset q; }");
+    assert_eq!(editor.get_reason(), too_large);
+
+    let sides = "for int i in [1:400] { reset q; } } else { for int i in [1:700] { reset q; } }";
+    editor.change(&format!("qubit q;\nbit c = measure q;\nif (c) {{ {sides}"));
+    assert_eq!(editor.get_reason(), too_large);
+
+    editor.change("for int i in [1:1000000000] { }");
+    assert!(editor.get_reason().starts_with("line 1: the loops"));
 }
 
 #[test]

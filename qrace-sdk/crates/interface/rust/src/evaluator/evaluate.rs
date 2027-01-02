@@ -103,7 +103,7 @@ pub fn evaluate_within(program: &Program, max_instructions: usize) -> Result<Eva
 
 /// Does as [`evaluate`] for a program that gives up to `max_steps` instructions, and runs its
 /// loops, gates and subroutines as many times each. It stops at the first one more.
-pub(crate) fn evaluate_briefly(program: &Program, max_steps: usize) -> Result<Evaluation> {
+pub fn evaluate_briefly(program: &Program, max_steps: usize) -> Result<Evaluation> {
     let limits = Limits {
         instructions: max_steps,
         loop_passes: max_steps as u64,

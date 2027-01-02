@@ -8,6 +8,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 ### Added
 
 - **qrace-control** in Rust: `qblox::get_pulse_samples` gives the samples that a pulse of a timed schedule plays.
+- **qrace-sdk**: the language server draws the circuit of a program, or says why there is none, at the request `qrace/draw`.
+- **qrace-sdk** in Rust: `evaluator::evaluate_briefly` evaluates a program for a number of steps at most.
 - **qrace-tuner** in all ten languages: `limits` of a session, and a program or a current beyond one fails its node before it
   is played or set. In Rust, a `SessionConfig` that is written out needs `limits: None` to hold nothing back, as before.
 

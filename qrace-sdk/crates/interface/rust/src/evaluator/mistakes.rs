@@ -16,7 +16,7 @@ use qrace_control::qasm::Program;
 use qrace_control::qasm::ast::StatementKind;
 use qrace_control::{Error, ErrorKind, Position};
 
-use crate::evaluator::evaluate::evaluate_briefly;
+use crate::evaluator::evaluate_briefly;
 use crate::evaluator::inputs::get_input_names;
 
 /// How much of a program is run, which takes a few milliseconds.
