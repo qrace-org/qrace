@@ -1,0 +1,1412 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>OpenQASM 3 - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-326c95ba.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="openqasm-3"><a class="header" href="#openqasm-3">OpenQASM 3</a></h1>
+<p>qrace-control reads a program in <a href="https://openqasm.com">OpenQASM 3</a>, converts it to a
+<a href="schedule.html">schedule</a> of gates, and from there compiles it as any schedule. A program may say in
+<a href="#calibrations">OpenPulse</a> which pulses a gate is.</p>
+<pre><code class="language-qasm">OPENQASM 3;
+include "stdgates.inc";
+
+qubit q;
+bit c;
+
+reset q;
+h q;
+c = measure q;
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace_control::compile;
+use qrace_control::qblox::HardwareConfig;
+use qrace_control::schedule::QuantumDevice;
+
+let device = QuantumDevice::from_json_or_yaml(&amp;device_text)?;
+let hardware = HardwareConfig::from_json_or_yaml(&amp;hardware_text)?;
+let compiled = compile(&amp;program, 1024, &amp;device, &amp;hardware)?;  // run 1024 times
+<span class="boring">}</span></code></pre>
+<p><code>compile</code> is the four stages one after the other, each of which can be called alone:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Stage</th><th>Rust</th><th>Gives</th></tr>
+</thead>
+<tbody>
+<tr><td>Parse</td><td><code>qrace_control::qasm::parse</code></td><td>The syntax tree.</td></tr>
+<tr><td>Convert</td><td><code>qrace_control::schedule::convert_to_schedule</code></td><td>A <a href="schedule.html">schedule</a> that is run once. Set its <code>repetitions</code>.</td></tr>
+<tr><td>Compile to device</td><td><code>qrace_control::schedule::compile_to_device</code></td><td>A <a href="timed-schedule.html">timed schedule</a>, with a <a href="device-configuration.html">device configuration</a>.</td></tr>
+<tr><td>Compile to hardware</td><td><code>qrace_control::qblox::compile</code></td><td><a href="qblox-compiler.html#compiled-instructions">Instructions</a>, with a hardware configuration.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>compile_with</code> and <code>convert_to_schedule_with</code> also take the values of the program’s
+<a href="#inputs">inputs</a> and the <a href="#included-files">files it includes</a>.</p>
+<p>Every language has the same calls: see its page, such as <a href="python.html">Python</a>, and the <a href="c-abi.html">C ABI</a>.
+<code>examples/run_program</code> in Rust, Python and Go compiles a program, runs it on a cluster and counts what each
+bit measured.</p>
+<p>An error found while a program is parsed or converted names its line and its column, both counted
+from 1. One found later, such as a qubit the device configuration does not have, names the qubit:</p>
+<pre><code class="language-text">invalid input: line 9, column 1: there is no gate named 'hh'
+</code></pre>
+<p>The line and the column are also fields of the error, for a program that shows them its own way:
+<code>position</code> in Rust, <code>line</code> and <code>column</code> in Python, <code>Line</code> and <code>Column</code> in Go,
+<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> in C, and those that the page of each other
+language names. A column counts characters, not bytes.
+An error with no place in a program has none: <code>None</code> in Rust and Python, 0 in Go and C.</p>
+<p>A program that does not make sense is <code>InvalidInput</code>; one that has what is not converted yet is
+<code>Unsupported</code>.</p>
+<h2 id="qubits"><a class="header" href="#qubits">Qubits</a></h2>
+<p>A device’s <a href="device-configuration.html#program-rules"><code>program_rules</code></a>, when the conversion is given
+the device, change what a qubit is named, what gates become, which frames calibrations have and how
+acquisitions are named. What this page says is what is done without them.</p>
+<p>Qubits are numbered from 0 in the order they are declared, and qubit <code>n</code> is the element <code>q&lt;n&gt;</code> of the
+device configuration. A hardware qubit <code>$n</code> is the element <code>q&lt;n&gt;</code> too.</p>
+<pre><code class="language-qasm">qubit[2] a;   // a[0] is q0, a[1] is q1
+qubit b;      // b is q2
+</code></pre>
+<p>A program has declared qubits or hardware qubits, not both. A register has 1 to 65,536 qubits or
+bits, and qubits are declared outside every block.</p>
+<p>A gate, <code>reset</code> or <code>measure</code> takes one qubit, or several of one register: all of it (<code>a</code>), one
+(<code>a[1]</code>, <code>a[-1]</code> for the last), a range with both ends included (<code>a[0:1]</code>, <code>a[0:2:4]</code> with the step in
+the middle) or a set (<code>a[{0, 2}]</code>).</p>
+<h2 id="what-is-done-when"><a class="header" href="#what-is-done-when">What is done when</a></h2>
+<p>A statement starts as soon as every qubit and bit it is on is free, so statements on different qubits
+are done at the same time:</p>
+<pre><code class="language-text">x q[0]; x q[0];   // one after the other
+x q[1];           // at the start, with the first x on q[0]
+cz q[0], q[1];    // when both are done
+</code></pre>
+<p>A gate on a register is the gate on each of its qubits, and a gate on two registers the gate on each
+pair: they do not wait for each other. A <code>reset</code> or a <code>measure</code> of a register is one unit: it starts
+when all its qubits are free, is done on all at the same time, and holds them all until the last is
+done. A qubit that a <a href="#which-defcal-a-gate-is-done-by"><code>defcal</code></a> resets or measures waits for the
+frames of that <code>defcal</code> as well. A measurement into a bit also waits for what was last measured into
+that bit, so that the values of a bit stay in the order they are written.</p>
+<p><code>barrier q;</code> makes its qubits wait for each other: what follows on any of them starts when all are
+free. <code>barrier;</code> is on every qubit of the program. <code>delay[100ns] q;</code> holds its qubits that long, and
+<code>delay[100ns];</code> every qubit. With no operand both are on every frame too.</p>
+<p>In the schedule, a <code>reset</code> and a <code>measure</code> that no bit keeps name all their qubits in one operation;
+a <code>measure</code> of a register into bits is a schedule of its own, named after its line and column. An operation that others are placed against has its position in the program as its <code>label</code>,
+and is placed with <code>ref_op</code> and <a href="schedule.html#placing-an-operation"><code>timing_constraints</code></a>.</p>
+<p>Compiled <a href="schedule.html#in-order">as late as possible</a>, with <code>scheduling_strategy: alap</code>, each
+statement is done as late as those after it on its qubits and bits let it: it ends as the next on
+any of them starts, and each qubit’s last ends with the circuit. The circuit is as long as it is as
+soon as possible, and what is written stays in order on each qubit:</p>
+<ul>
+<li>A <code>barrier</code> lines its qubits up: no statement after it on one of them starts before all before it
+on any of them have ended.</li>
+<li>A mid-circuit <code>measure</code> ends as the next statement on its qubit or its bit starts; one with
+nothing after it ends with the circuit. An <code>if</code> on what is measured still starts 364 ns after the
+measurement at least.</li>
+<li>A <code>delay</code> keeps its length, and so does a <code>box</code>, in which what it holds goes as late as it can.</li>
+<li>The pulses of a <code>cal</code> or of the body of a <code>defcal</code> keep their times against each other: those
+that start together and those that follow one another in it move as one. A <code>defcal</code> holds its
+qubits and frames, as soon as possible or not; a <code>cal</code> holds each frame for what is on it.</li>
+<li>The qubits of a <code>measure</code> of a register into bits start together.</li>
+</ul>
+<p>So that this can be told from the schedule, an operation of a <code>cal</code> or a <code>defcal</code> that is placed
+against another of it names its own point, <code>ref_pt_new</code>, and so do those of a <code>measure</code> of a
+register; one that starts when the first of the calibration does is placed against that one. A
+conditional is placed against what it follows by <code>ref_op</code>. None of it changes a time as soon as
+possible.</p>
+<h2 id="gates"><a class="header" href="#gates">Gates</a></h2>
+<p>The gates on one qubit of <code>stdgates.inc</code> and of <code>qelib1.inc</code>, the library of OpenQASM 2, and the
+built-in <code>U</code>, are converted to the gates of the schedule. They are known whether or not the program
+includes either file. Angles are radians in a program and degrees in a schedule.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenQASM</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x</code>, <code>y</code>, <code>z</code>, <code>h</code>, <code>s</code>, <code>sdg</code>, <code>t</code>, <code>tdg</code></td><td><code>X</code>, <code>Y</code>, <code>Z</code>, <code>H</code>, <code>S</code>, <code>SDagger</code>, <code>T</code>, <code>TDagger</code></td></tr>
+<tr><td><code>sx</code></td><td><code>X90</code></td></tr>
+<tr><td><code>sxdg</code></td><td><code>Rxy(-90, 0)</code></td></tr>
+<tr><td><code>rx(θ)</code></td><td><code>Rxy(θ, 0)</code></td></tr>
+<tr><td><code>ry(θ)</code></td><td><code>Rxy(θ, 90)</code></td></tr>
+<tr><td><code>rz(λ)</code>, <code>p(λ)</code>, <code>phase(λ)</code>, <code>u1(λ)</code></td><td><code>Rz(λ)</code></td></tr>
+<tr><td><code>U(θ, φ, λ)</code>, <code>u3(θ, φ, λ)</code>, <code>u(θ, φ, λ)</code></td><td><code>Rz(λ)</code>, then <code>Rxy(θ, 90)</code>, then <code>Rz(φ)</code></td></tr>
+<tr><td><code>u2(φ, λ)</code></td><td><code>U(π/2, φ, λ)</code></td></tr>
+<tr><td><code>id</code>, <code>i</code>, <code>u0(γ)</code></td><td>Nothing. It takes no time: use <code>delay</code>. <code>i</code> is in neither gate file, so a program may define it.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A gate is what OpenQASM says it is but for a global phase, which nothing measures. A rotation by a
+whole number of turns is left out, so <code>U(0, 0, λ)</code> is one <code>Rz</code>. <code>gphase</code> does nothing.</p>
+<p>Two gates on two qubits are gates of the schedule, the control first:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenQASM</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cz a, b;</code></td><td><code>CZ</code> with <code>qC</code> <code>a</code> and <code>qT</code> <code>b</code></td></tr>
+<tr><td><code>cx a, b;</code>, <code>CX a, b;</code></td><td><code>CNOT</code> with <code>qC</code> <code>a</code> and <code>qT</code> <code>b</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The other gates on several qubits of <code>stdgates.inc</code> are made of these and of gates on one qubit:
+<code>cy</code>, <code>ch</code>, <code>cp</code>, <code>cphase</code>, <code>crx</code>, <code>cry</code>, <code>crz</code>, <code>cu</code>, <code>swap</code>, <code>ccx</code> and <code>cswap</code>. A <code>swap</code> is three
+<code>CNOT</code>, a <code>ccx</code> six, and a controlled rotation two with rotations of the target between them.</p>
+<p>So are those that only <code>qelib1.inc</code> has:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenQASM</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>cu1(λ) a, b;</code></td><td><code>cp(λ) a, b;</code></td></tr>
+<tr><td><code>cu3(θ, φ, λ) a, b;</code></td><td><code>u3(θ, φ, λ)</code> on <code>b</code> if <code>a</code> is 1, with the phase Qiskit gives <code>u3</code>: <code>cu(θ, φ, λ, 0)</code>.</td></tr>
+<tr><td><code>csx a, b;</code>, <code>c3sqrtx a, b, c, d;</code></td><td><code>sx</code> on the last qubit if the others are 1.</td></tr>
+<tr><td><code>c3x a, b, c, d;</code>, <code>c4x a, b, c, d, e;</code></td><td><code>x</code> on the last qubit if the others are 1.</td></tr>
+<tr><td><code>rxx(θ) a, b;</code>, <code>rzz(θ) a, b;</code></td><td><code>exp(-i θ/2 X⊗X)</code> and <code>exp(-i θ/2 Z⊗Z)</code>: two <code>CNOT</code> with an <code>Rz</code> between them.</td></tr>
+<tr><td><code>rccx a, b, c;</code>, <code>rc3x a, b, c, d;</code></td><td>A flip of the last qubit if the others are 1, with signs on some states that the flip does not have: three and six <code>CNOT</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A program that includes <code>stdgates.inc</code> and not <code>qelib1.inc</code> may define a gate of this table, as
+programs that Qiskit writes do, and its definition is then the gate.</p>
+<p>Each operand of a gate is one qubit, or several of a register. Registers of as many qubits are taken
+qubit by qubit, and one qubit goes with each qubit of a register: <code>cx a, b;</code> with
+<code>qubit a; qubit[2] b;</code> is <code>cx a, b[0]; cx a, b[1];</code>. Gates that share no qubit are done at the same
+time. Every two qubits that a <code>CZ</code> or a <code>CNOT</code> is on need an
+<a href="device-configuration.html#edges">edge</a> in the device configuration.</p>
+<h2 id="gate-modifiers"><a class="header" href="#gate-modifiers">Gate modifiers</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Modifier</th><th>Is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>inv @ g</code></td><td>The gate that undoes <code>g</code>. Where that has a name it is that gate: <code>inv @ s</code> is <code>sdg</code>, <code>inv @ rx(θ)</code> is <code>rx(-θ)</code>.</td></tr>
+<tr><td><code>pow(k) @ g</code></td><td><code>g</code> done <code>k</code> times for a whole <code>k</code>, <code>3</code> or <code>3.0</code>, its inverse for a negative one. For any other <code>k</code>, the principal power: <code>pow(0.5) @ x</code> is <code>sx</code>, <code>pow(0.5) @ cx</code> a controlled <code>sx</code>.</td></tr>
+<tr><td><code>ctrl @ g</code>, <code>ctrl(n) @ g</code></td><td><code>g</code> done if the control qubits are 1. They come first among the qubits.</td></tr>
+<tr><td><code>negctrl @ g</code>, <code>negctrl(n) @ g</code></td><td><code>g</code> done if the control qubits are 0.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Modifiers are read from the right, and the controls of the first are the first qubits:
+<code>ctrl @ negctrl @ x a, b, c;</code> flips <code>c</code> if <code>a</code> is 1 and <code>b</code> is 0.</p>
+<p><code>ctrl @ x</code> is a <code>CNOT</code> and <code>ctrl @ z</code> a <code>CZ</code>. Any other gate on one qubit with one control is two
+<code>CNOT</code>, rotations of the target and a <code>Rz</code> of the control. With more controls a gate is as many
+<code>CNOT</code> as the square of their number, times some twelve: 18 for three, 58 for four, 146 for five,
+734 for eight. No qubit that the gate is not on is used. A statement of more than 100,000 gates is
+<code>Unsupported</code>: that is a gate with some forty controls.</p>
+<p>The principal power of a gate has each of its phases, taken from -π to π, times the exponent. A
+phase of half a turn is π, so the root of <code>z</code> is <code>s</code> however the <code>z</code> is written. An exponent is a
+number as any other: <code>1/3</code> is 0, as a division of whole numbers is, and <code>1/3.0</code> a third. One
+gate on one qubit, with or without controls, is one such gate to the power. Anything else, such as
+<code>pow(0.5) @ swap</code> or a power of a gate that a <code>gate</code> defines, is worked out as a matrix on at most
+5 qubits.</p>
+<p>A matrix on two qubits is done as the fewest <code>CNOT</code> that do it but for a phase, with gates on one
+qubit between them: its KAK (Cartan) decomposition. That is none if it is a gate on each qubit, one
+if it is as far from that as a <code>CNOT</code> is, two for such as <code>pow(0.5) @ rxx(θ)</code>, and three at most, as
+for <code>pow(0.5) @ swap</code>. A larger matrix, and one on two qubits with a further control, is done as
+gates on one qubit with the other qubits as controls: correct, and not the fewest gates there are.
+<code>ctrl @ pow(0.5) @ swap</code> is such a gate, and a gate that mixes every state of three qubits is some
+two hundred <code>CNOT</code>.</p>
+<p>What a statement is worked out as is made shorter where it can be: gates on one qubit that follow
+one another are one <code>Rxy</code> and one <code>Rz</code>, and a <code>CNOT</code> or a <code>CZ</code> that is done twice is left out. So
+<code>pow(0.5) @ x</code> is <code>Rxy(90, 0)</code>. Only what is worked out is touched: gates a program writes one
+after the other, in a <code>gate</code> too, stay as they are written, and <code>pow(2) @ x</code> is two <code>X</code>. Under a
+modifier they stay too: with <code>gate echo a { x a; x a; }</code>, <code>ctrl @ echo</code> is two <code>CNOT</code>.</p>
+<p>Under a control the phase of a gate counts, and is what <code>stdgates.inc</code> gives it:
+<code>ctrl @ rz(λ)</code> is not <code>ctrl @ p(λ)</code>, and <code>U(θ, φ, λ)</code> is as the specification of OpenQASM 3
+defines it, with the phase <code>(θ + φ + λ)/2</code> more than the <code>u3</code> of OpenQASM 2. Some other importers
+of OpenQASM 3 give <code>U</code> the phase of <code>u3</code>, and differ under a control. <code>u3</code> and <code>u</code> have the phase
+of OpenQASM 2, so <code>ctrl @ u(θ, φ, λ)</code> is not <code>ctrl @ U(θ, φ, λ)</code>, and neither is <code>cu3(θ, φ, λ)</code>,
+which has the phase Qiskit gives it. <code>ctrl @ gphase(λ) a;</code> is <code>p(λ) a;</code>.</p>
+<h2 id="gate-definitions"><a class="header" href="#gate-definitions">Gate definitions</a></h2>
+<pre><code class="language-text">gate bell a, b { h a; cx a, b; }
+gate turn(theta) a { rz(theta / 2) a; rx(theta) a; }
+
+bell q[0], q[1];
+ctrl @ turn(pi / 4) q[0], q[1];
+</code></pre>
+<p>A defined gate is the gates of its body, on the qubits it is given, and takes modifiers as any gate
+does. Its body has gates, <code>gphase</code> and <code>barrier</code>, which does nothing there; its gates are those
+defined before it. Its angles hide constants of the same name. It sees the constants of the program,
+and not its variables or what a block it is used in declares.</p>
+<p>A program that does not include <code>stdgates.inc</code> may define a gate the file has, such as <code>h</code>, and its
+definition is then the gate. <code>U</code> cannot be defined.</p>
+<p>One statement becomes at most 100,000 gates; definitions use one another at most 64 deep, and a gate
+has at most 64 modifiers.</p>
+<h2 id="other-statements"><a class="header" href="#other-statements">Other statements</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenQASM</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>reset q;</code></td><td><code>Reset</code></td></tr>
+<tr><td><code>delay[100ns] q;</code></td><td>An <code>IdlePulse</code> of that length, which holds the qubits it names, or every qubit if it names none. The units are <code>ns</code>, <code>us</code> or <code>µs</code> (the micro sign, U+00B5), <code>ms</code> and <code>s</code>. A Qblox cluster takes whole nanoseconds; the compiler for the hardware checks that, and its error names the operation, not the line.</td></tr>
+<tr><td><code>c = measure q;</code>, <code>measure q -&gt; c;</code>, <code>bit c = measure q;</code></td><td><code>Measure</code>, kept under the name of the bit.</td></tr>
+<tr><td><code>measure q;</code></td><td><code>Measure</code> that no bit keeps: averaged, under the label of the device configuration.</td></tr>
+<tr><td><code>barrier q;</code></td><td>No operation: what follows on its qubits waits for all of them. A <code>Synchronize</code> in a program with a <a href="#stretches">stretch</a> outside a box.</td></tr>
+<tr><td><code>nop</code>, <code>pragma</code>, annotations</td><td>Nothing.</td></tr>
+<tr><td><code>{ ... }</code>, <code>box { ... }</code></td><td>The statements inside.</td></tr>
+<tr><td><code>box[100ns] { ... }</code>, <code>x[100ns] q;</code></td><td>The statements inside, or the gate, as a schedule of that length. See <a href="#boxes-and-gates-of-a-given-length">Boxes and gates of a given length</a>.</td></tr>
+<tr><td><code>end;</code></td><td>Nothing after it is done.</td></tr>
+<tr><td><code>include "stdgates.inc";</code>, <code>include "qelib1.inc";</code></td><td>Nothing: the gates are known.</td></tr>
+<tr><td><code>include "mygates.inc";</code></td><td>The statements of the file, which is given with the program. See <a href="#included-files">Included files</a>.</td></tr>
+<tr><td><code>input float theta;</code></td><td>Declares a constant of the value the program is given. See <a href="#inputs">Inputs</a>.</td></tr>
+<tr><td><code>output bit[2] c;</code>, <code>output int n;</code></td><td>Declares bits or a variable, whose value after a run is worked out for each repetition. See <a href="#outputs">Outputs</a>.</td></tr>
+<tr><td><code>qubit</code>, <code>qreg</code>, <code>bit</code>, <code>creg</code></td><td>Declare qubits and bits.</td></tr>
+<tr><td><code>const</code></td><td>Declares a constant of type <code>float</code>, <code>angle</code>, <code>int</code>, <code>uint</code>, <code>bool</code> or <code>duration</code>. One declared in a block ends with the block, and hides one of the same name outside it.</td></tr>
+<tr><td><code>int n = 3;</code>, <code>n += 1;</code></td><td>Declares a variable, and gives it a value. See <a href="#variables">Variables</a>.</td></tr>
+<tr><td><code>array[float, 3] a = {0.1, 0.2, 0.3};</code></td><td>Declares an array. See <a href="#arrays">Arrays</a>.</td></tr>
+<tr><td><code>let pair = q[0:1];</code></td><td>Another name for qubits or bits. See <a href="#aliases">Aliases</a>.</td></tr>
+<tr><td><code>for int i in [0:3] { ... }</code></td><td>The statements inside, once for each value, with <code>i</code> as a constant, or a <a href="#sweeps">loop of the instrument</a>. See <a href="#loops-and-branches">Loops and branches</a>.</td></tr>
+<tr><td><code>while (n &lt; 3) { ... }</code></td><td>The statements inside, for as long as the condition holds.</td></tr>
+<tr><td><code>if (n &gt; 2) { ... } else { ... }</code></td><td>The statements of the side the condition picks.</td></tr>
+<tr><td><code>switch (n) { case 0 { ... } default { ... } }</code></td><td>The statements of the case that has the value.</td></tr>
+<tr><td><code>break;</code>, <code>continue;</code></td><td>Leaves the loop, or the rest of its body this time.</td></tr>
+<tr><td><code>def name(...) { ... }</code>, <code>name(...);</code></td><td>Defines a subroutine, and does its body. See <a href="#subroutines">Subroutines</a>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="loops-and-branches"><a class="header" href="#loops-and-branches">Loops and branches</a></h2>
+<p>A <code>for</code>, a <code>while</code>, an <code>if</code> and a <code>switch</code> are worked out while the program is converted: the
+schedule has the operations they come to, and no loop or branch of its own, but for a
+<a href="#sweeps"><code>for</code> that is a sweep</a>.</p>
+<pre><code class="language-qasm">qubit[4] q;
+bit[4] c;
+for int i in [0:3] {
+    if (i % 2 == 0) { x q[i]; }
+    c[i] = measure q[i];
+}
+</code></pre>
+<ul>
+<li>A <code>for</code> runs over a range, <code>[start:end]</code> or <code>[start:step:end]</code>, of whole numbers and with its end
+among them, over a set, <code>{0.5, 1}</code>, or over an <a href="#arrays">array</a>. Its variable is a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>,
+a <code>bool</code> or a <code>duration</code>, and is a constant in the body.</li>
+<li>A <code>while</code> runs its body for as long as its condition holds, which it is asked before each run.</li>
+<li>A condition is true or false: <code>true</code>, <code>false</code>, a <code>bool</code>, and comparisons with <code>==</code>, <code>!=</code>, <code>&lt;</code>,
+<code>&lt;=</code>, <code>&gt;</code> and <code>&gt;=</code>, joined by <code>!</code>, <code>&amp;&amp;</code> and <code>||</code>. A number is not a condition: write <code>n != 0</code>.</li>
+<li>A <code>switch</code> is on a whole number. It does the statements of the case that has that number among
+its values, or those of its <code>default</code>, or nothing; it does not go on into the next case.</li>
+<li><code>break</code> leaves the innermost loop, and <code>continue</code> the rest of its body this time. In a case of a
+<code>switch</code>, either is for the loop the <code>switch</code> is in.</li>
+<li>What a body declares ends with it. An <code>end</code> in a body ends the program.</li>
+<li>The bodies of the loops and the subroutines of a program are run at most 1,000,000 times in all,
+so a <code>while</code> that never ends is refused. Every operation of a schedule is kept in memory: a
+million gates are about 1 GB when the schedule is compiled for a device, and a million boxes
+some four times that.</li>
+</ul>
+<p>What is measured is not known before the program is run. An <code>if</code> or a <code>switch</code> on bits that
+qubits were measured into is <a href="#an-if-on-what-is-measured">played by the cluster</a>. A <code>while</code> on
+them is <code>Unsupported</code>: a cluster does not loop on a result, so write each pass out, in an <code>if</code> on
+what the pass before it measured. A value worked out of them is for <a href="#outputs">the outputs</a> alone:
+a gate, a delay, an index, a loop or a constant that takes one is <code>Unsupported</code>. A bit that was
+<a href="#bits">given a value</a> is known, and is worked out as a variable is.</p>
+<h3 id="sweeps"><a class="header" href="#sweeps">Sweeps</a></h3>
+<p>A <code>for</code> over a range is a <a href="schedule.html#a-loop-the-instrument-runs"><code>LoopOperation</code></a> that the
+instrument runs, if its passes are alike but for values that grow by as much from each pass to the
+next:</p>
+<pre><code class="language-qasm">for int i in [0:100] {
+    delay[i * 40ns + 20ns] $0;
+    sx $0;
+    c = measure $0;
+    delay[200us] $0;
+}
+</code></pre>
+<ul>
+<li>What may step: the amplitude of a waveform, the frequency of <code>set_frequency</code> or
+<code>shift_frequency</code>, the angle of <code>shift_phase</code>, and the duration of a <code>delay</code>, as a calibration
+or a gate comes to them. They step as <a href="timed-schedule.html#parameters-that-step">the timed schedule does</a>.</li>
+<li>The schedule, and its results, are those of the loop written out.</li>
+<li>It is written out if anything else differs between passes, a value does not step linearly, a
+delay is under 8 ns in a pass or steps by part of a nanosecond, a frequency steps by part of a
+quarter of a hertz, the passes are not done one after the other, or what a pass ends with takes no
+time, such as <code>rz</code>.</li>
+<li>It is also written out in a <code>box</code>, a gate with a duration or a calibration, in an <code>if</code> on what
+is measured, if it has a <code>break</code>, and if an <code>if</code> is on a bit that it measured.</li>
+<li>With the option <code>loop_strategy</code> <code>unrolled</code> every loop is written out. <code>qrace_control::compile</code> also
+writes them out if a loop is more than the <a href="qblox-compiler.html#parameters-in-registers">Qblox compiler</a>
+can do.</li>
+</ul>
+<h3 id="an-if-on-what-is-measured"><a class="header" href="#an-if-on-what-is-measured">An if on what is measured</a></h3>
+<p>An <code>if</code> on bits that were measured into is a
+<a href="schedule.html#conditional-playback"><code>ConditionalOperation</code></a>: the cluster plays its statements only
+if the condition holds.</p>
+<pre><code class="language-qasm">c = measure q;                              // q is two qubits, c two bits
+if (c[0]) { x q[0]; } else { y q[0]; }
+if (c[0] &amp;&amp; c[1]) { z q[0]; }
+</code></pre>
+<p>A cluster plays on one of six things that its results make:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>The condition holds if</th><th>Written as</th><th>Operator</th></tr>
+</thead>
+<tbody>
+<tr><td>any bit is 1</td><td><code>c[0]</code>, <code>c[0] == 1</code>, <code>c[0] || c[1]</code>, <code>c</code>, <code>c != 0</code></td><td><code>or</code></td></tr>
+<tr><td>every bit is 0</td><td><code>!c[0]</code>, <code>c[0] == 0</code>, <code>!c[0] &amp;&amp; !c[1]</code>, <code>c == 0</code></td><td><code>nor</code></td></tr>
+<tr><td>every bit is 1</td><td><code>c[0] &amp;&amp; c[1]</code>, <code>c == 3</code></td><td><code>and</code></td></tr>
+<tr><td>any bit is 0</td><td><code>!c[0] || !c[1]</code>, <code>c != 3</code>, <code>~c</code></td><td><code>nand</code></td></tr>
+<tr><td>two bits differ</td><td><code>c[0] != c[1]</code>, <code>c[0] ^ c[1]</code></td><td><code>xor</code></td></tr>
+<tr><td>two bits are the same</td><td><code>c[0] == c[1]</code></td><td><code>xnor</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>The condition is written with <code>!</code>, <code>~</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>&amp;</code>, <code>|</code>, <code>^</code>, <code>==</code> and <code>!=</code>, on bits, on a
+register or a part of one, and on either cast to <code>bool</code>, <code>int</code>, <code>uint</code> or <code>bit</code>. What is known in
+it is worked out first: <code>c[0] &amp;&amp; n == 0</code> is <code>c[0]</code> or never holds. A condition that holds
+whatever is measured is no conditional: its statements are done, or left out.</li>
+<li><code>~</code> of a register turns each of its bits over, so <code>~c</code> holds if any bit is 0; of one bit and of
+a <code>bool</code> it is <code>!</code>. Of a register cast to <code>int</code> or <code>uint</code> it is <code>Unsupported</code>.</li>
+<li>A condition that is none of the six, as <code>c[0] &amp;&amp; !c[1]</code> and <code>c == 1</code> of two bits are, is
+<code>Unsupported</code>. It is worked out part by part, so each part that <code>&amp;&amp;</code> and <code>||</code> join has to be one
+of the six with what it is joined to: <code>c[0] &amp;&amp; (c[0] || c[1])</code> is <code>c[0]</code>, and
+<code>(c[0] &amp;&amp; c[1]) || (!c[0] &amp;&amp; !c[1])</code> is <code>c[0] == c[1]</code>, but
+<code>(c[0] &amp;&amp; !c[1]) || (!c[0] &amp;&amp; c[1])</code> is <code>Unsupported</code>; write <code>c[0] != c[1]</code>.</li>
+<li>An <code>else</code> is a second conditional, on the operator that holds when the first does not. It is
+played after the statements of the <code>if</code> would have been, not instead of them.</li>
+<li>An <code>if</code> in another is played on both conditions, when both together are one of the six:
+<code>if (c[0]) { x q[0]; if (c[1]) { y q[0]; } z q[0]; }</code> is three conditionals, on <code>c[0]</code>, on
+<code>c[0] &amp;&amp; c[1]</code> and on <code>c[0]</code>. In <code>if (c[0] != c[1])</code>, an <code>if (c[0] || c[1])</code> is played on
+<code>c[0] != c[1]</code>, and an <code>if (c[0])</code> is <code>Unsupported</code>, as is the <code>else</code> of an inner <code>if (c[1])</code> in an
+<code>if (c[0])</code>. An inner one in a box or a gate with a duration is <code>Unsupported</code>.</li>
+<li>A <code>switch</code> is an <code>if</code> for each case, and one for its <code>default</code> on none of the cases. Of two bits
+with <code>case 0</code> and <code>case 3</code>, the <code>default</code> is played on <code>c[0] != c[1]</code>.</li>
+<li>A measurement sends its result under the name of the qubit, and a conditional starts 364 ns after
+what it waits for: the measurements, and the last operation on each qubit its statements are on.</li>
+<li>The <code>if</code> is on the last measurement of each qubit. If a qubit was measured again since the bit was
+measured into, it is <code>Unsupported</code>.</li>
+<li>The bits of a condition on several are measured at once, as <code>c = measure q;</code> does. The Qblox
+compiler refuses one on results acquired one after another, which those of qubits with two
+<code>acq_delay</code>s are too: a sequencer forgets what it counted when the next acquisition it plays on
+starts. It also refuses a bit that two qubits were measured into: a label is of one port and
+clock.</li>
+<li>Its statements are gates, delays, barriers, measurements, and loops and branches that are worked
+out while the program is converted. A value given to a variable declared outside a subroutine it
+calls, and an <code>end</code>, a <code>break</code>, a <code>continue</code> or a <code>return</code> that leaves it are <code>Unsupported</code>.</li>
+<li>A bit that is measured into in an <code>if</code> on what is measured is in the results, with NaN for a
+repetition that did not acquire it. An <code>if</code> on such a bit is <code>Unsupported</code>: in such a repetition
+the bit keeps the value it had, and a result to play on is
+<a href="qblox-compiler.html#not-supported-yet">not acquired in a conditional</a>.</li>
+<li>A bit that was measured in a box or in a gate with a duration is played on after it, and in
+another: <code>box[2us] { c = measure q; } box[1us] { if (c) x q; }</code>. An <code>if</code> in a box, on a bit that
+was measured before it, starts at least 364 ns after the box does, which the duration of the box
+has to have room for.</li>
+<li>A bit that a calibration measured into is played on when it was captured as a 0 or a 1, by
+<code>capture_v2</code>: one that a <code>defcal measure</code> returns, under the name of the qubit, and one that is
+assigned to a bit, <code>c = capture_v2(frame, 300ns);</code>, under the port and the clock of its frame.
+Another capture is <code>Unsupported</code> in an <code>if</code>.</li>
+<li>Bits of which some were given a value are played on those that were measured into. With
+<code>c[1] = 1;</code>, <code>c == 3</code> is <code>c[0]</code>, <code>c == 2</code> is <code>!c[0]</code>, <code>c == 1</code> never holds, and <code>c</code> always does.</li>
+<li>A <code>reset</code> in it is longer than <a href="qblox-compiler.html#conditional-playback">a cluster plays on a result</a>.</li>
+</ul>
+<h2 id="variables"><a class="header" href="#variables">Variables</a></h2>
+<pre><code class="language-qasm">qubit q;
+float theta = pi;
+int turn = 0;
+while (turn &lt; 3) {
+    rx(theta) q;
+    theta /= 2;
+    turn += 1;
+}
+</code></pre>
+<p>A variable is a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a <code>duration</code>. It is declared
+with a value or without one, and one without is given a value before it is read. A gate, a delay or
+an index that names a variable takes the value it has by then.</p>
+<ul>
+<li>
+<p>An assignment is <code>=</code>, or an operator and <code>=</code>: <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, <code>**=</code>, <code>&amp;=</code>, <code>|=</code>,
+<code>^=</code>, <code>&lt;&lt;=</code> and <code>&gt;&gt;=</code>.</p>
+</li>
+<li>
+<p>A value is of the type of its variable. A <code>float</code> and an <code>angle</code> take any number. An <code>int</code> and a
+<code>uint</code> take a whole number that fits: <code>int n = 2.5;</code> and <code>int n = 2.0;</code> are refused, and
+<code>int n = int(2.5);</code> is 2. A
+whole number that goes past its bits is refused and does not wrap around: <code>uint n = 0; n -= 1;</code>
+is an error.</p>
+</li>
+<li>
+<p>A variable that is declared in a block ends with the block, and hides one of the same name
+outside it. One that is declared outside and given a value inside keeps that value.</p>
+</li>
+<li>
+<p>A gate definition, a calibration and a subroutine see the constants of the program and not its
+variables.</p>
+</li>
+<li>
+<p>A bit of an <code>int</code> or a <code>uint</code> is read and given a value by its index: <code>n[0]</code> is the lowest bit,
+and <code>n[-1]</code> the highest, which is the sign of an <code>int</code>. Several bits at once, <code>n[0:1]</code>, are
+<code>Unsupported</code>.</p>
+</li>
+</ul>
+<p>Variables of other types, such as <code>complex</code>, are <code>Unsupported</code>; for <code>stretch</code>, see
+<a href="#stretches">Stretches</a>.</p>
+<h3 id="bits"><a class="header" href="#bits">Bits</a></h3>
+<pre><code class="language-qasm">bit[4] c = "0101";      // c[0] is 1: the bit on the right is bit 0
+bit flag = 1;
+c[1] = flag;
+if (c == 7) { x q; }    // worked out while the program is converted
+c[0] = measure q;       // from here, c[0] is what is measured
+</code></pre>
+<p>A bit is what it was last given or what was last measured into it. One that was given a value is
+known while the program is converted, as a variable is; one that a qubit was measured into is not.</p>
+<ul>
+<li>A bit takes 0, 1, <code>true</code>, <code>false</code> or another bit. A register takes a whole number that fits in its
+bits, a string of as many bits as it has, or as many other bits; a number is for 63 bits at most.</li>
+<li>A bit that is given another, <code>d = c;</code>, is what that one was, known or measured, and stays so when
+the other is given something else. One that is given a bit that was measured into is
+<a href="#an-if-on-what-is-measured">played on</a> as that one is; the two are one result to a cluster, and
+the results have it under the bit that was measured into. What is worked out of a measured bit,
+<code>d = !c;</code>, is for <a href="#outputs">the outputs</a>: an <code>if</code> on such a bit is <code>Unsupported</code>.</li>
+<li>A bit is read as <code>true</code> or <code>false</code> and as the number 0 or 1, and a register or a part of one as a
+whole number that is not negative. A string of bits is read as the number it writes. <code>bit(value)</code>
+and <code>bit[n](value)</code> cast to them, from a whole number that fits: <code>bit(5)</code> and <code>bit[3](9)</code> are
+<code>InvalidInput</code>.</li>
+<li>A bit that was given no value and was not measured into has none: to read it, in an <code>if</code> too, is
+<code>InvalidInput</code>.</li>
+<li>Results hold what was measured into a bit. A bit that was only given a value is not in them, and
+a value given to a bit after a measurement into it does not change them.</li>
+<li>Bits that a block or a subroutine declares end with it, and are returned under their name, as bits
+of the program are: those of a block that is done again, under one name. Bits declared while
+others of their name are in use, as in a subroutine that calls itself, are returned under the name
+and a number, <code>c#2</code>.</li>
+</ul>
+<h2 id="arrays"><a class="header" href="#arrays">Arrays</a></h2>
+<pre><code class="language-qasm">qubit q;
+array[float, 5] amplitudes = {0.1, 0.2, 0.3, 0.4, 0.5};
+array[int, 2, 3] grid = {{0, 1, 2}, {3, 4, 5}};
+array[duration, 3] waits;
+
+for float amplitude in amplitudes { rx(amplitude * pi) q; }
+waits[0] = 20ns;
+waits[1] = 2 * waits[0];
+delay[waits[grid[0, 1]]] q;
+</code></pre>
+<p>An array has elements of one type, a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a
+<code>duration</code>, in 1 to 7 dimensions and at most 65,536 in all. Like a variable, it is worked out while
+the program is converted.</p>
+<ul>
+<li>It is declared with a list in braces for each dimension, with another array of its shape, or with
+nothing: an element has no value until it is given one.</li>
+<li>An element has an index for each dimension, <code>grid[1][2]</code> or <code>grid[1, 2]</code>, from 0, or from the end
+if it is negative: <code>amplitudes[-1]</code>. It is read and given a value as a variable is, with <code>=</code> and
+with an operator and <code>=</code>.</li>
+<li><code>a = b;</code> gives an array all the elements of another of its shape.</li>
+<li>A part of an array is a range of a dimension, <code>amplitudes[1:3]</code>, a set of indexes of one,
+<code>amplitudes[{0, 4}]</code>, or what is left when other dimensions have an index, <code>grid[1]</code> or
+<code>grid[:, 0]</code>. An array is declared with a part of its shape, <code>array[int, 3] row = grid[1];</code>, and
+an array or a part is given one: <code>row = grid[0];</code>, <code>grid[1] = row;</code>, <code>grid[:, 0] = grid[:, 2];</code>.
+A part is no value on its own: <code>int n = grid[0];</code> is <code>InvalidInput</code>.</li>
+<li>A <code>for</code> runs over an array of one dimension, or over a part that has one: a range of it,
+<code>amplitudes[1:3]</code> or <code>amplitudes[0:2:4]</code>, or what is left when the other dimensions have an
+index, <code>grid[1]</code> or <code>grid[:, 0]</code>. It runs over the values the array has when it starts.</li>
+<li><code>sizeof(grid)</code> is how many elements the first dimension has, and <code>sizeof(grid, 1)</code> the second.</li>
+<li>A subroutine takes an array as <code>readonly array[int, 3] a</code> or <code>mutable array[int, 3] a</code>, or with
+<code>#dim = 1</code> in place of the sizes for any array of that many dimensions. It is given the name of
+an array of that type and shape. What the body does to a <code>mutable</code> one is done to the array it
+was given, when the subroutine returns. A <code>float</code> and an <code>angle</code> are one type here, whatever
+their widths; an <code>int</code>, a <code>uint</code> and each width of them are types of their own.</li>
+<li>An array is declared at the top of a program, as the language has it: not in a branch, a loop, a
+<code>box</code> or a subroutine. One in a block on its own, <code>{ ... }</code>, or in a <code>case</code> ends with the
+block.</li>
+<li>A gate definition and a calibration do not see arrays, and neither does <code>sizeof</code> in them. A
+subroutine sees those it is given.</li>
+<li>A subroutine is given the name of an array, and not a part of one.</li>
+</ul>
+<p>An array of <code>complex</code> or of bits is <code>Unsupported</code>.</p>
+<h2 id="aliases"><a class="header" href="#aliases">Aliases</a></h2>
+<pre><code class="language-qasm">qubit[4] q;
+bit[4] c;
+let pair = q[1:2];
+let ends = q[0] ++ q[3];
+let out = c[{0, 3}];
+cz pair[0], pair[1];
+out = measure ends;
+</code></pre>
+<p><code>let</code> gives another name to qubits or to bits: a qubit or a bit, a register, a part of a register,
+or several of these joined by <code>++</code>. The alias is used as a register is, and what is measured into an
+alias of bits is kept under the names of the bits themselves, <code>c[0]</code> and <code>c[3]</code> here. An alias of one
+qubit or bit, <code>let first = q[0];</code>, takes no index. An alias has each qubit or bit once, joins qubits
+with qubits and bits with bits, and ends with the block it is declared in.</p>
+<h2 id="subroutines"><a class="header" href="#subroutines">Subroutines</a></h2>
+<pre><code class="language-qasm">def prepare(qubit q, angle theta) { reset q; rx(theta) q; }
+def parity(qubit a, qubit b) -&gt; bit { cx a, b; return measure b; }
+def double(int n) -&gt; int { return 2 * n; }
+
+qubit[2] q;
+bit c;
+prepare(q[0], pi / 2);
+int n = double(2);
+c = parity(q[0], q[1]);
+</code></pre>
+<p>A subroutine is done where it is called: the schedule has the operations of its body, on the qubits
+it is given, each time.</p>
+<ul>
+<li>
+<p>An argument is a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a <code>duration</code>, a bit or a
+register of bits (<code>bit b</code>, <code>bit[2] r</code>), one qubit (<code>qubit q</code>), or a register of a size
+(<code>qubit[2] r</code>), which takes a register, a part of one or an alias of that size. A number is given
+as a copy: what the body does to it stays in the body.</p>
+</li>
+<li>
+<p>Bits are given as copies too, of <a href="#bits">what they are</a>: a value that a bit takes, or bits, known
+or measured. An <code>if</code> in the body on a bit that was given a measured one is played by the cluster.</p>
+</li>
+<li>
+<p>A subroutine sees its arguments, what its body declares, the constants of the program, hardware
+qubits, and the gates and subroutines defined before the call. It does not see the variables,
+the qubits or the bits of the program.</p>
+</li>
+<li>
+<p><code>return value;</code> gives the call its value, as the type after <code>-&gt;</code>. A call is a statement of its
+own, <code>prepare(q[0], pi);</code>, or a value in an expression: <code>int n = double(2) + 1;</code>,
+<code>rx(double(1) * pi) q[double(0)];</code>, <code>while (double(n) &lt; 8) { ... }</code>.</p>
+</li>
+<li>
+<p>The calls of an expression are done in the order they are written, before the expression is
+worked out, each time it is: the condition of a <code>while</code> calls again before every run. What is
+on the right of <code>&amp;&amp;</code> and <code>||</code> is not called when the left side decides.</p>
+</li>
+<li>
+<p><code>return measure q;</code> in a subroutine that returns a <code>bit</code> measures into the bits the call is
+assigned to, <code>c = parity(q[0], q[1]);</code>, or into none if the call is a statement of its own.</p>
+</li>
+<li>
+<p>A subroutine that returns a <code>bit</code> or a <code>bit[n]</code> also returns a value that bits take, or bits:
+<code>return 1;</code>, <code>return b;</code>. Bits that are known are a value in an expression, <code>if (flag(n))</code>. Bits
+that were measured into are given to bits, <code>c = f(q);</code>, and the results have them under the bit
+that the body measured into.</p>
+</li>
+<li>
+<p>An error in the body of a subroutine, of a gate definition or of a calibration that is written in
+an <a href="#included-files">included file</a> says where in the file, at the place that uses it:
+<code>line 5, column 4: in 'mygates.inc', line 3, column 25: division by zero</code>.</p>
+</li>
+<li>
+<p>A subroutine may call itself. Calls are at most 64 deep, and each counts as one run among the
+1,000,000 that the loops of a program have.</p>
+</li>
+<li>
+<p>A call is a value in a gate definition too, <code>gate g(t) a { rx(half(t)) a; }</code>, and in the size of
+a register, of a type or of an array: <code>qubit[count()] q;</code>. A gate whose definition calls is done
+gate by gate, so a power of it that is not a whole number is <code>Unsupported</code>.</p>
+</li>
+</ul>
+<p>These are <code>Unsupported</code>: a call in the size of an argument of a subroutine; a call that returns what
+is measured as a value, <code>int n = parity(q[0], q[1]);</code>; and <code>extern</code>.</p>
+<h2 id="inputs"><a class="header" href="#inputs">Inputs</a></h2>
+<p><code>input</code> declares a value that whoever compiles the program gives, by its name. It is a constant from
+there on: a gate definition and a subroutine see it, and it is given no other value. One that is an
+array is seen as <a href="#arrays">an array</a> is: a subroutine takes it as an argument.</p>
+<pre><code>input angle theta;
+input int count;
+qubit q;
+for int i in [1:count] { rx(theta) q; }
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace_control::schedule::{ConversionOptions, Input};
+
+let mut options = ConversionOptions::default();
+options.inputs.insert("theta".to_owned(), Input::Float(0.5));
+options.inputs.insert("count".to_owned(), Input::Integer(3));
+let compiled = qrace_control::compile_with(&amp;program, 1024, &amp;device, &amp;hardware, &amp;options)?;
+<span class="boring">}</span></code></pre>
+<ul>
+<li>An input is a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a <code>duration</code>. A value is a
+whole number, a float, or true or false, and is checked as the value of a constant of that type
+is: <code>1.5</code> is not an <code>int</code>. A <code>duration</code> is a number of seconds.</li>
+<li>An input that is an array, <code>input array[int, 3] places;</code>, is given a list of its elements, with a
+list in it for each dimension after the first: <code>Input::Array</code>, <code>[3, 1, 2]</code> in JSON. Each element
+is checked as an input of the type is. It is <a href="#arrays">an array</a> that is read and not changed.</li>
+<li>JSON does not tell <code>2.0</code> from <code>2</code>, so an <code>int</code> or a <code>uint</code> takes either. A whole number is at
+most 2^63 - 1.</li>
+<li>An <code>input</code> is declared at the top of a program or of a file it includes, not in a block: one in
+a block is <code>InvalidInput</code> whether or not the block is done, and so is an <code>include</code> in one.</li>
+<li>It is <code>InvalidInput</code> to give an input no value, and to give a value for an input the program
+does not declare. An input that is declared after the <code>end</code> of a program is still one of its
+inputs, also in a file that is included after it.</li>
+<li>The schedule has the operations the values come to. A program is compiled again for other values.</li>
+</ul>
+<h2 id="outputs"><a class="header" href="#outputs">Outputs</a></h2>
+<p>A cluster computes nothing, so what a program declares as <code>output</code> is worked out on the host after
+a run, for each repetition, from the bits that were measured in it.</p>
+<pre><code class="language-qasm">qubit[3] q;
+bit[3] c = measure q;
+output int[8] ones;
+ones = popcount(c);
+output bool parity;
+parity = bool(c[0] ^ c[1] ^ c[2]);
+</code></pre>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let results = cluster.get_results(instructions)?;
+let outputs = qrace_control::compute_outputs(&amp;program, &amp;results, 1024, &amp;options)?;
+let ones = &amp;outputs["ones"].values; // OutputValues::Int, one for each repetition
+<span class="boring">}</span></code></pre>
+<ul>
+<li>An <code>output</code> is bits, a <code>bool</code>, an <code>int</code>, a <code>uint</code>, a <code>float</code>, an <code>angle</code> in radians, or an array
+of these. It is declared at the top of a program, and its value is the one it has at the end.</li>
+<li><code>compute_outputs</code> takes the program, the results of all the clusters that ran it, the
+repetitions it was compiled for and the same <a href="#inputs">inputs</a>, and gives an <code>OutputResult</code> for
+each output by name: <code>kind</code>, <code>width</code> of an <code>int</code> or a <code>uint</code>, <code>shape</code> (empty for one value, the
+size of a register of bits, the dimensions of an array) and <code>values</code>, which are <code>Bool</code>, <code>Int</code> or
+<code>Float</code>, repetition by repetition, the elements of each in the order of their indexes and bit 0
+first.</li>
+<li>Variables, bits and elements of arrays may be worked out of measured bits, with operators, casts,
+<a href="#angles-and-durations">the functions</a> and indexes that are known, and given to one another.
+What does not depend on a measurement is a constant, the same in every repetition. A bit that is
+measured into again gives each use of it what it held then.</li>
+<li>A value is what it would be if the program worked it out while it is converted: a whole number
+that does not fit its type, a division by zero and the like are <code>InvalidInput</code>, which names the
+repetition. A wrong type is refused when the program is converted.</li>
+<li>A bit of an output that was given no value and not measured into is 0. An output of another type,
+or an element of one, that was given no value is <code>InvalidInput</code>.</li>
+<li>The bits of each repetition are needed: a result that is averaged over them is <code>InvalidInput</code>.</li>
+<li>These are <code>Unsupported</code>: an assignment in an <code>if</code> on what is measured; an output that depends on
+a bit that was measured in one; a whole array, or a subroutine’s return value, that is worked out
+of measured bits; and an index that is worked out of measured bits.</li>
+<li>Every bit that is measured into is in the results, whether or not it is an <code>output</code>.</li>
+</ul>
+<h2 id="included-files"><a class="header" href="#included-files">Included files</a></h2>
+<p><code>include</code> of a file other than a gate library is the statements of that file, where it is included.
+The library does not read files: the text of each is given with the program, by the name it is
+included as.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>options.includes.insert("mygates.inc".to_owned(), std::fs::read_to_string("mygates.inc")?);
+<span class="boring">}</span></code></pre>
+<ul>
+<li>A file may include files, at most 64 deep, and may start with <code>OPENQASM 3;</code>. One that includes
+itself, directly or through another, is <code>InvalidInput</code>.</li>
+<li>An <code>include</code> is at the top of a program or of a file, not in a block.</li>
+<li>What a file declares is declared in the program: a gate, a constant, a subroutine, a calibration.
+A file that is included twice declares everything twice, which is <code>InvalidInput</code>: there is no
+include guard, so a file that two others need is included once, by the program, before them.</li>
+<li><code>stdgates.inc</code> and <code>qelib1.inc</code> are the gates the library knows: a text given under either name
+is not read.</li>
+<li>An error in a file is at the <code>include</code>, and says where in the file:
+<code>line 2, column 1: in 'mygates.inc', line 3, column 1: there is no gate named 'foo'</code>.</li>
+<li>It is <code>InvalidInput</code> to include a file that is not given. One that is given and not included is
+not read.</li>
+</ul>
+<h2 id="measured-bits"><a class="header" href="#measured-bits">Measured bits</a></h2>
+<p>A measurement into a bit is a <code>Measure</code> with the protocol <code>ThresholdedIQIntegration</code> that keeps every
+repetition. Its label is the name of the bit: <code>c</code>, or <code>c[0]</code> in a register. So
+<a href="qblox-compiler.html#results">the results</a> of a run have, under each bit that was measured into, a 0
+or a 1 for every repetition, in order.</p>
+<pre><code class="language-qasm">bit[2] c;
+c[0] = measure q;    // results["c[0]"]
+</code></pre>
+<p>The 0 or 1 is which side of <code>measure.acq_threshold</code> the measurement fell on, after it was turned by
+<code>measure.acq_rotation</code>: both are in the device configuration.</p>
+<p>A bit that is measured into twice has two values for every repetition, in the order they were
+measured. The bits of a register are separate results;
+<a href="qblox-compiler.html#the-bits-of-a-register"><code>join_bits</code></a> joins them into one number for each
+repetition.</p>
+<h2 id="boxes-and-gates-of-a-given-length"><a class="header" href="#boxes-and-gates-of-a-given-length">Boxes and gates of a given length</a></h2>
+<pre><code class="language-qasm">qubit[2] q;
+box[100ns] { x q[0]; delay[20ns] q[0]; x q[0]; }
+y[60ns] q[1];
+</code></pre>
+<p>A <code>box</code> with a duration is <a href="schedule.html#a-schedule-inside-a-schedule">a schedule inside the schedule</a>
+that lasts as long as the box says, named after where it is: <code>box at line 2, column 1</code>. It starts
+when every qubit it is on is free, its statements start at its start, and what follows on any of
+its qubits waits for all of its length. It is on the qubits of its gates, delays and barriers, so a
+<code>delay</code> or a <code>barrier</code> in it puts a qubit in it that has no gate there. A gate that is nothing,
+such as <code>id</code> or <code>rz(0)</code>, is on its qubit too. A box of an included file is named with the file:
+<code>box at line 2, column 1 of my.inc</code>.</p>
+<p>A gate with a duration is a box of that length around the gate, named <code>gate at line 3, column 1</code>.
+The gate is not stretched: it is as long as the device configuration makes it, and the rest of the
+length is waited. So <code>id[100ns] q;</code> is a wait of 100 ns on <code>q</code>.</p>
+<p>How long the gates take is known when the schedule is compiled for a device. A box or a gate that
+is given less time than its operations take is <code>InvalidInput</code> there, and its message names the box:
+<code>the schedule 'box at line 2, column 1' is given 30 ns and its operations take 80 ns</code>.</p>
+<p>A box that is on no qubit, such as one with no statement in it, is nothing.</p>
+<p>A gate with a duration in a gate definition is a box wherever the defined gate is used. Such a
+definition is done gate by gate, so a power of it that is not a whole number is <code>Unsupported</code>.</p>
+<h3 id="durationof"><a class="header" href="#durationof">durationof</a></h3>
+<p><code>durationof({ ... })</code> is how long the block takes, run on its own: the statements in it are not
+done, and it changes nothing, not a frame or a bit. It is a <code>duration</code> like any other:
+<code>const duration d = durationof({ x q; });</code>, <code>delay[d / 2] q;</code>, <code>for int i in [1:int(d / 4ns)]</code>. The
+block has gates, delays, barriers, measurements, resets, boxes, <code>for</code> loops and calls.</p>
+<p>How long a gate takes is what compiling the block for the device makes of it. <code>compile</code> has the
+device. A program that is only converted, or whose <a href="#outputs">outputs</a> are computed, is given it:
+<code>ConversionOptions::device</code> in Rust, <code>device=</code> of <code>convert_to_schedule</code> and <code>compute_outputs</code> in
+Python, <code>qrace_control_conversion_options_set_device</code> in C and <code>qasm.Options.Device</code> in Go. Without it a
+block of pulses and delays is timed, and a gate that the device does is <code>Unsupported</code>.</p>
+<h3 id="stretches"><a class="header" href="#stretches">Stretches</a></h3>
+<pre><code class="language-qasm">qubit[2] q;
+stretch a;
+box[200ns] {
+    delay[a] q[0]; x q[0]; delay[a] q[0];   // x in the middle of the box
+}
+box {
+    stretch b;
+    delay[b] q[0]; x q[0];                  // ends with the longer line
+    x q[1]; x q[1]; x q[1];
+}
+</code></pre>
+<p>A <code>stretch</code> is a length that is solved so that lines end together: those of a box fill it, and those
+outside a box meet where the program synchronizes. It is used in <code>delay</code>s, alone or in an expression of
+known durations and factors: <code>delay[2 * a] q;</code>, <code>delay[a - durationof({ x q; }) / 2] q;</code>. A <code>duration</code>
+or a <code>stretch</code> may be declared as such an expression, <code>stretch c = 20ns + a;</code>, which is then another name
+for it.</p>
+<h4 id="in-a-box"><a class="header" href="#in-a-box">In a box</a></h4>
+<p>The box is cut where all of its qubits are synchronized, by a <code>barrier</code> or a statement on all of
+them. Between two cuts, the statements on the same qubits make a line, and every line with a
+stretch in it fills its cut: in a box with a duration, what the other cuts leave of it, and in one
+without, as long as the longest line. A line with no stretch is no longer than that. Stretches that
+this does not decide are the same length where they are in one line, so their factors weigh them:
+<code>delay[a] q; x q; delay[2 * b] q;</code> waits one part before the gate and two after it. A stretch has
+one value in the whole program.</p>
+<p>An instrument plays whole nanoseconds, and a stretch is not rounded to them: a delay of 113 1/3 ns
+is refused by the compiler for the hardware, as any other is.</p>
+<h4 id="outside-a-box"><a class="header" href="#outside-a-box">Outside a box</a></h4>
+<pre><code class="language-qasm">qubit[2] q;
+stretch a;
+barrier q;
+x q[0]; x q[0]; x q[0];
+delay[a] q[1]; x q[1]; delay[2 * a] q[1]; x q[1]; delay[a] q[1];   // two echoes, spread evenly
+barrier q;
+</code></pre>
+<p>Outside a box, a line is what is on a qubit between two synchronizations of it: a <code>barrier</code>, a statement
+on it and other qubits, such as a <code>cz</code>, or the start or the end of the program. These are solved when the
+schedule is compiled for a device, once every gate has its length: converting makes a
+<a href="schedule.html#what-is-worked-out-when-compiling"><code>StretchDelay</code></a> of each such delay and a <code>Synchronize</code>
+of each point where lines meet, and needs no device. A synchronization is as soon as every line into it
+allows with nothing waited for a stretch, and every line with a stretch ends exactly there. Stretches that
+this does not decide are the same length where they are in one line. A stretch that a box solved has that
+length outside it, and its line ends at the synchronization too. A program with such a stretch has its
+loops written out.</p>
+<h4 id="what-is-refused"><a class="header" href="#what-is-refused">What is refused</a></h4>
+<ul>
+<li>a stretch as the duration of a box or a gate, in a calibration, or given a new value: these are not
+converted yet;</li>
+<li>a box whose statements between two cuts are on qubits that only partly agree, such as
+<code>cz q[0], q[1];</code> beside a <code>delay</code> on <code>q[0]</code> alone in a box of three qubits;</li>
+<li>stretches that more than one choice of lengths would fit, such as different ones on both sides of a
+cut in a box with a duration;</li>
+<li>lengths that do not fit: a negative stretch or delay, or lines that cannot end together
+(<code>InvalidInput</code>);</li>
+<li>in a box: an <code>if</code> on what is measured, a frame or a bit that different qubits of it use, a <code>cal</code>, and a
+box without a duration that has a stretch in another with one, and a fourth box with a stretch
+inside three;</li>
+<li>outside a box: a delay with a stretch in an <code>if</code> on what is measured, or in a <code>durationof</code>, and delays
+with a stretch side by side on two frames of a qubit between two synchronizations.</li>
+</ul>
+<h3 id="the-unit-dt"><a class="header" href="#the-unit-dt">The unit dt</a></h3>
+<p><code>dt</code> is the time step of the hardware, which a program does not say. It is given with the program,
+in seconds, as <code>time_step</code>: see <a href="python.html">Python</a>, <a href="go.html">Go</a> and the
+<a href="c-abi.html">C ABI</a>, and <code>ConversionOptions</code> in Rust. <code>delay[25dt] q;</code> with a time step of 4 ns
+is <code>delay[100ns] q;</code>. A program that uses <code>dt</code> and is given no time step is <code>Unsupported</code>, and a
+time step that is not above 0 is <code>InvalidInput</code>.</p>
+<p>A duration in <code>dt</code> is rounded to the attosecond, so that 25 steps of 4 ns are the number written
+<code>100ns</code>. Sums of such durations are then not always equal to the last bit: <code>3dt + 4dt == 7dt</code> may
+be false. One that is too long for a number is <code>InvalidInput</code>.</p>
+<h2 id="angles-and-durations"><a class="header" href="#angles-and-durations">Angles and durations</a></h2>
+<p>The argument of a gate, the size of a register, an index, a duration and the value of a constant or
+a variable are expressions:</p>
+<ul>
+<li>numbers, <code>pi</code> or <code>π</code>, <code>tau</code> or <code>τ</code>, <code>euler</code> or <code>ℇ</code>, and the constants and variables the program
+declares. Those six names are the language’s: nothing a program declares has one of them;</li>
+<li><code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code> and <code>**</code>. As in C, dividing two whole numbers gives a whole number: <code>1/2</code> is
+0, and <code>pi/2</code> or <code>1.0/2</code> is not. <code>%</code> and <code>mod</code> take whole numbers;</li>
+<li><code>sin</code>, <code>cos</code>, <code>tan</code>, <code>arcsin</code>, <code>arccos</code>, <code>arctan</code>, <code>exp</code>, <code>log</code>, <code>sqrt</code>, <code>floor</code>, <code>ceiling</code>, <code>mod</code>,
+<code>popcount</code>;</li>
+<li><code>float(...)</code>, <code>angle(...)</code>, <code>int(...)</code> and <code>uint(...)</code> of a number. A cast to a whole number drops
+the fraction, as in C;</li>
+<li>durations, which add and subtract, and multiply and divide by a number;</li>
+<li><code>&amp;</code>, <code>|</code>, <code>^</code>, <code>&lt;&lt;</code>, <code>&gt;&gt;</code> and <code>~</code> of whole numbers, and <code>&amp;</code>, <code>|</code> and <code>^</code> of two bools. A shift is by
+0 to 63 bits, and one that goes past the bits of a whole number is refused. <code>~</code> is of the 64 bits
+of a whole number with a sign, so <code>~0</code> is -1, whatever the width of the variable it is from;</li>
+<li><code>true</code> and <code>false</code>, comparisons, and <code>!</code>, <code>&amp;&amp;</code> and <code>||</code>. As in C, the right side of <code>&amp;&amp;</code> and <code>||</code>
+is not looked at when the left side decides. <code>bool(...)</code> of a number is whether it is not 0, and
+<code>int(...)</code> of a <code>bool</code> is 0 or 1.</li>
+</ul>
+<p>A whole number is at most 2^63 - 1. A result that is infinite or not a number is refused, and so is
+an angle too large to be written in degrees, which is from about 3e306 rad.</p>
+<p>An <code>int[8]</code> or a <code>uint[8]</code> takes a value that fits in its bits, and a <code>uint</code> one that is not negative.
+The widths of <code>float</code> and <code>angle</code> are not applied: both are 64-bit floats.</p>
+<h2 id="calibrations"><a class="header" href="#calibrations">Calibrations</a></h2>
+<p>A program that calibrates its own gates says so in OpenPulse: in <code>cal</code> blocks, which are done where
+they stand, and in <code>defcal</code>s, each of which is the pulses of one gate. What is in them becomes
+<a href="schedule.html#pulse-level-operations">pulse-level operations</a> of the schedule.</p>
+<pre><code class="language-qasm">OPENQASM 3;
+defcalgrammar "openpulse";
+
+cal {
+    port q0_mw;
+    port q0_res;
+    frame q0_01 = newframe(q0_mw, 5.1e9, 0.0);
+    frame q0_ro = newframe(q0_res, 7.2e9, 0.0);
+    @qrace.clock q0.ro
+    frame q0_acquire = newframe(q0_res, 7.2e9, 0.0);
+}
+
+defcal x $0 {
+    play(q0_01, drag(0.4, 20ns, 5ns, 1e-10));
+}
+
+defcal measure $0 -&gt; bit {
+    play(q0_ro, constant(0.2, 300ns));
+    delay[100ns] q0_acquire;
+    return capture_v2(q0_acquire, 200ns);
+}
+
+qubit q;
+bit c;
+x q;
+c = measure q;
+</code></pre>
+<p><code>examples/data/calibrated.qasm</code> is this program; <code>examples/run_program</code> runs it. The only grammar is
+<code>"openpulse"</code>, and a program need not name it.</p>
+<h3 id="ports-and-frames"><a class="header" href="#ports-and-frames">Ports and frames</a></h3>
+<p>A frame is a port and a clock of qblox-scheduler, and the hardware configuration says which output
+they are, as for any schedule. Their names come from the names in the program:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>In the program</th><th>Name</th><th>Rule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>port q0_mw;</code></td><td>Port <code>q0:mw</code></td><td>The last <code>_</code> inside the name is the <code>:</code>.</td></tr>
+<tr><td><code>frame q0_01 = newframe(...)</code></td><td>Clock <code>q0.01</code></td><td>The last <code>_</code> inside the name is the <code>.</code>.</td></tr>
+<tr><td><code>@qrace.port feedline</code>, then <code>port p;</code></td><td>Port <code>feedline</code></td><td>The annotation gives the name.</td></tr>
+<tr><td><code>@qrace.clock q0.ro</code>, then <code>frame f = ...</code></td><td>Clock <code>q0.ro</code></td><td>The annotation gives the name.</td></tr>
+</tbody>
+</table>
+</div>
+<p>A name with no <code>_</code> inside it is used as it is. An <code>extern port</code> is refused, as the reference parser
+refuses it: a port is declared <code>port name;</code>. <code>@qrace.port</code> is before the declaration of a port
+and <code>@qrace.clock</code> before that of a frame; either anywhere else in a calibration, and any other
+annotation that starts with <code>@qrace</code>, is refused.</p>
+<p><code>newframe(port, frequency, phase)</code> gives the clock its frequency, in hertz, and shifts it to the
+phase. Frames may share a clock, as one that plays a readout tone and one that acquires it do; they
+are then made with one frequency and one phase, and a shift of either is a shift of both. Without
+the annotation the two are two clocks, and a cluster gives each a sequencer of its own.</p>
+<p>A frame is busy as a qubit is: what is on one frame is done one after the other, and two frames do
+not wait for each other, also when they share a port and a clock. So a pulse and a capture overlap
+when they are on two frames.</p>
+<h3 id="waveforms"><a class="header" href="#waveforms">Waveforms</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenPulse</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>constant(amplitude, duration)</code></td><td><code>SquarePulse</code></td></tr>
+<tr><td><code>gaussian(amplitude, duration, sigma)</code></td><td><code>GaussPulse</code></td></tr>
+<tr><td><code>drag(amplitude, duration, sigma, beta)</code></td><td><code>DRAGPulse</code></td></tr>
+<tr><td><code>{0.1, 0.2, ...}</code> in a <code>waveform</code> declaration</td><td><code>NumericalPulse</code>: a sample for each nanosecond.</td></tr>
+<tr><td><code>sine(amplitude, duration, frequency, phase)</code></td><td><code>NumericalPulse</code> of <code>amplitude * sin(2π * frequency * t + phase)</code>.</td></tr>
+<tr><td><code>sech(amplitude, duration, sigma)</code></td><td><code>NumericalPulse</code> of <code>amplitude / cosh((t - duration/2) / sigma)</code>.</td></tr>
+<tr><td><code>gaussian_square(amplitude, duration, square_width, sigma)</code></td><td><code>NumericalPulse</code> that is flat for <code>square_width</code> in its middle, and rises before it and falls after it as a Gaussian of <code>sigma</code>.</td></tr>
+<tr><td><code>sum(first, second)</code></td><td><code>NumericalPulse</code>: the two waveforms added, sample by sample.</td></tr>
+<tr><td><code>mix(first, second)</code></td><td><code>NumericalPulse</code>: the two waveforms multiplied, sample by sample.</td></tr>
+<tr><td><code>scale(waveform, factor)</code></td><td>The waveform with its amplitude times the factor.</td></tr>
+<tr><td><code>phase_shift(waveform, angle)</code></td><td>The waveform turned by the angle.</td></tr>
+</tbody>
+</table>
+</div>
+<p>An amplitude is a part of full scale, between -1 and 1, and may be complex: <code>0.2 + 0.1im</code>. <code>beta</code> is
+in seconds, as in qblox-scheduler: the other quadrature is the derivative of the Gaussian times it.
+A Qblox cluster plays nothing shorter than 4 ns.</p>
+<p>A waveform that is worked out sample by sample has a sample for each nanosecond, at <code>t</code> = 0 ns,
+1 ns and so on from its start. It lasts a whole number of nanoseconds, and at most 1 ms. The two
+waveforms of a <code>sum</code> or a <code>mix</code> are as long as each other. A <code>gaussian</code> or a <code>drag</code> in one is sampled
+as a cluster plays it: its ends are moved to zero.</p>
+<ul>
+<li>The <code>NumericalPulse</code> of the schedule has its last sample twice, at the start and at the end of the
+last nanosecond, so that the sample is held for all of it. A cluster is given one sample for each
+nanosecond.</li>
+<li>A sample each nanosecond is 1 GS/s: a <code>sine</code> above 500 MHz is the samples of a lower frequency.</li>
+<li>All such waveforms of a program have at most 16,000,000 samples together, each one counted every
+time it is worked out: more is <code>InvalidInput</code>. A sequencer of a cluster stores 16,384 samples, so a
+long waveform that converts is refused when the program is compiled for a cluster.</li>
+<li>An amplitude beyond full scale, of a waveform or of what a scale makes of it, is refused when the
+program is compiled for a cluster too.</li>
+</ul>
+<h3 id="what-is-done-on-a-frame"><a class="header" href="#what-is-done-on-a-frame">What is done on a frame</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenPulse</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>play(frame, waveform);</code></td><td>The pulse of the waveform.</td></tr>
+<tr><td><code>shift_phase(frame, angle);</code></td><td><code>ShiftClockPhase</code></td></tr>
+<tr><td><code>set_phase(frame, angle);</code></td><td><code>SetClockPhase</code>, which compiling for a device makes the <code>ShiftClockPhase</code> from the phase the clock has by then. The carrier runs on.</td></tr>
+<tr><td><code>set_frequency(frame, hertz);</code></td><td><code>SetClockFrequency</code></td></tr>
+<tr><td><code>shift_frequency(frame, hertz);</code></td><td><code>SetClockFrequency</code> to what the clock has by then, plus the shift.</td></tr>
+<tr><td><code>set_scale(frame, factor);</code></td><td>What is played on the frame after it has its amplitude times the factor.</td></tr>
+<tr><td><code>shift_scale(frame, change);</code></td><td>The same, with the scale the frame has by then plus the change.</td></tr>
+<tr><td><code>get_frequency(frame)</code></td><td>The frequency the clock of the frame has by then, in hertz.</td></tr>
+<tr><td><code>get_phase(frame)</code></td><td>The phase the clock of the frame has by then, in radians. See below.</td></tr>
+<tr><td><code>get_scale(frame)</code></td><td>The scale the frame has by then: 1 until it is set.</td></tr>
+<tr><td><code>delay[100ns] frame;</code></td><td><code>IdlePulse</code> that holds the frames it names. It may name qubits too.</td></tr>
+<tr><td><code>barrier frame;</code></td><td>What follows on the frames and qubits it names waits for all of them.</td></tr>
+</tbody>
+</table>
+</div>
+<p>The phase a clock has by then counts every shift before it: those of the calibrations, and those of
+the gates that the device configuration does by a shift, such as an <code>rz</code> with no <code>defcal</code> and the
+corrections of a <code>cz</code>. “Before it” is by when each is done, not by where it is written: a
+<code>set_phase</code> at the start of a schedule counts no gate that is done later, wherever the gate is in
+the program. A phase that is set to what the clock already has, or to a whole turn from it, is left
+out, and a shift is the shorter way round.</p>
+<h4 id="get_phase"><a class="header" href="#get_phase">get_phase</a></h4>
+<p><code>get_phase(frame)</code> is the phase its clock has by then, in radians from 0 to a turn: the phase the
+frame was made with, and every <code>shift_phase</code> and <code>set_phase</code> since. It is read while the program is
+converted where only one frame changes the phase of the clock: it is then a number like any other.</p>
+<p>Where a gate that the device configuration does shifts or resets the clock (a virtual Z such as <code>rz</code> or
+<code>h</code>, a <code>cz</code>, a <code>measure</code> for the readout clock), anywhere in the program, or where a second frame changes
+it, the phase is known only once the schedule is timed. It is then read when compiling for a device,
+<a href="schedule.html#what-is-worked-out-when-compiling">in the order of time</a>, as a <code>set_phase</code> is done:
+<code>barrier f, $0;</code> orders a frame after a gate. Such a phase is what <code>shift_phase</code> and <code>set_phase</code> take,
+added to, taken from, and multiplied and divided by known numbers, and a <code>float</code> or an <code>angle</code> may be
+declared from it for them:</p>
+<pre><code class="language-qasm">rz(pi / 2) $0;
+cal {
+    barrier f, $0;
+    float a = get_phase(f);
+    shift_phase(f, pi - a / 2);
+}
+</code></pre>
+<p>Its other uses are <code>Unsupported</code>: in a waveform, an angle of a gate, a condition, a duration, a frequency,
+a scale, a new value of a variable, or an argument of a subroutine or of a gate. So is reading it, or
+putting it on a frame, in an <code>if</code> on what is measured. A clock that an <code>if</code> on what is measured changes on a
+frame is <code>Unsupported</code> for <code>get_phase</code>, and one that a gate in such an <code>if</code> shifts is <code>InvalidInput</code> when
+compiled, as its phase depends on what is measured.</p>
+<h4 id="scales"><a class="header" href="#scales">Scales</a></h4>
+<p>The scale of a frame is of the frame, not of its clock: two frames on one clock have a scale each.
+A scale stays until it is set again: one that the body of a <code>defcal</code> sets is there after the gate,
+in later gates and calibrations. It is of what is played, not of the weights of a capture.
+<code>get_phase</code>, <code>get_frequency</code> and <code>get_scale</code> are read in a statement of a <code>cal</code> or of the body of a <code>defcal</code>.</p>
+<h3 id="what-else-a-calibration-has"><a class="header" href="#what-else-a-calibration-has">What else a calibration has</a></h3>
+<p>A <code>cal</code> and the body of a <code>defcal</code> have what a program has everywhere: gates, <code>measure</code>, <code>reset</code>,
+<code>delay</code>, <code>barrier</code>, <code>box</code>, <code>if</code>, <code>for</code>, <code>while</code>, <code>switch</code>, <code>let</code> of qubits, constants, variables, and
+calls of subroutines. A subroutine that a calibration calls plays on frames as the calibration does;
+called from anywhere else, <code>play</code> and the like are refused in it. A block on its own, <code>{ ... }</code>, is
+not a statement of a calibration in the grammar of OpenPulse, and neither is a <code>gate</code>, a <code>cal</code> or a
+<code>defcal</code>: the parser refuses them as <code>InvalidInput</code>.</p>
+<pre><code class="language-qasm">cal {
+    int steps = 4;
+    for int step in [1:steps] {
+        play(q0_01, constant(0.1 * step, 20ns));
+    }
+}
+</code></pre>
+<ul>
+<li>A gate in a calibration is done by its <code>defcal</code> where it has one, so a <code>defcal</code> may be made of
+others. One that comes to itself is refused 64 deep.</li>
+<li>A calibration names a hardware qubit, <code>$0</code>, whatever the program declares; the body of a <code>defcal</code>
+also has its qubits under the names the <code>defcal</code> gives them.</li>
+<li>What a <code>cal</code> declares, every calibration after it sees, and nothing else does: the program does
+not. A later <code>cal</code> sees a variable as it is by then and may change it; the body of a <code>defcal</code> sees
+it as a constant of the value it has where the gate is used.</li>
+<li>A <code>cal</code> sees the constants of the program and not its variables, as a gate definition does. A
+name is declared once in a program, in a <code>cal</code> or outside.</li>
+<li>A subroutine or a gate definition that a calibration uses sees what a <code>cal</code> declared, as a
+constant of the value it has by then. Used from the program, it does not.</li>
+<li>What the body of a <code>defcal</code> declares ends with the body, and is new each time the gate is used. A
+port, a frame or a waveform that is declared in a block ends with the block.</li>
+<li>An array that a <code>cal</code> declares is seen as its variables are: a later <code>cal</code> reads and changes it,
+and the body of a <code>defcal</code>, and a subroutine or a gate definition that a calibration uses, read it
+as it is where the gate is used and do not change it.</li>
+<li>Bits that a <code>cal</code> declares are seen in every calibration after it, which may give them a value
+and measure into them, and not by the program. A bit that is measured into is in the results.</li>
+<li><code>let</code> gives a port, a frame or a waveform another name, until the block or the body it is in
+ends: <code>let drive = q0_01;</code>. One at the top of a <code>cal</code> stays for the calibrations after it, as
+what the <code>cal</code> declares does. A frame under two names is one frame: what is played on one waits for
+what is on the other, and they have one scale. Outside a calibration it is <code>InvalidInput</code>.</li>
+</ul>
+<p>A cluster does one thing at a time on a port and clock, and the next 4 ns later or more. Nothing
+is put in for this: the program writes the <code>delay</code>, and one that does not is refused when it is
+compiled for a cluster, with the port and the clock and no line.</p>
+<ul>
+<li>After a pulse or a capture shorter than 4 ns, the program has a <code>delay</code> up to 4 ns from where it
+starts: <code>play(q0_01, constant(0.1, 3ns)); delay[1ns] q0_01;</code>.</li>
+<li>The frequency of a frame is set at most once in 4 ns, so there is a <code>delay[4ns]</code> or more between
+two of <code>set_frequency</code> and <code>shift_frequency</code>. Shifts of the phase at one instant are added up.</li>
+</ul>
+<h3 id="captures"><a class="header" href="#captures">Captures</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>OpenPulse</th><th>Schedule</th></tr>
+</thead>
+<tbody>
+<tr><td><code>capture_v1(frame, duration)</code></td><td><code>IQIntegration</code> over the duration.</td></tr>
+<tr><td><code>capture_v1(frame, waveform)</code></td><td><code>IQIntegration</code> with the waveform as the weights of both quadratures. The waveform is real and a <code>constant</code> or a list of samples.</td></tr>
+<tr><td><code>capture_v2(frame, duration)</code></td><td><code>ThresholdedIQIntegration</code>: a 0 or a 1.</td></tr>
+<tr><td><code>capture_v2(frame, duration, rotation, threshold)</code></td><td>The same, turned by the rotation, in radians, and compared with the threshold. The rotation is kept as 0° to 360°.</td></tr>
+<tr><td><code>capture_v3(frame, duration)</code></td><td><code>Trace</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>What a capture acquires is kept under a label, as <a href="#measured-bits">a bit</a> is: the bit it is assigned to,
+<code>c = capture_v2(...);</code>, a bit of the calibration that is declared with it,
+<code>bit b = capture_v2(...);</code>, or the bit of the measurement when a <code>defcal measure</code> returns it. A <code>measure</code>
+with no bit keeps it under the name of the qubit, <code>q0</code>, averaged over the repetitions as a <code>measure</code>
+with no bit is without a <code>defcal</code>: one value for each time the qubit is measured. Every other capture
+keeps each repetition. A capture that is kept nowhere is refused, in
+a <code>defcal measure</code> too: what is measured is what the body returns, and a <code>defcal measure</code> whose body
+returns no capture is refused where a qubit is measured by it.</p>
+<p><code>capture</code>, <code>capture_v0</code> and <code>capture_v4</code> are <code>Unsupported</code>.</p>
+<h3 id="which-defcal-a-gate-is-done-by"><a class="header" href="#which-defcal-a-gate-is-done-by">Which defcal a gate is done by</a></h3>
+<p>A gate, a <code>measure</code> or a <code>reset</code> is done by the body of a <code>defcal</code> of that name that is for its
+qubits and its angles:</p>
+<ul>
+<li><code>$0</code> in a <code>defcal</code> is the element <code>q0</code>: the hardware qubit <code>$0</code> of a program, and the first qubit
+a program declares. A name, <code>defcal x q { ... }</code>, is any qubit.</li>
+<li>An argument with a type, <code>defcal rz(angle theta) $0</code>, is any value of that type, and the body uses
+it as a constant. The type is a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a <code>duration</code>:
+<code>defcal wait(duration d) $0</code>. A whole number is one however the gate writes it: <code>g(2.0)</code> fits
+<code>int n</code>. An argument that is a value, <code>defcal rx(pi) $0</code>, is that angle only: a number, not <code>true</code>
+or a duration, and <code>rx(-pi)</code> is another angle, which that <code>defcal</code> is not for.</li>
+<li>Of several that fit, the one that names the most hardware qubits is used, then the one that names
+the most values, then the one written last.</li>
+</ul>
+<p>A gate on a register is done qubit by qubit: by a <code>defcal</code> where one fits, and as the device
+configuration says where none does. A gate that only a <code>defcal</code> gives a meaning, such as one named
+<code>bump</code>, is refused on qubits no <code>defcal</code> of it is for.</p>
+<p>A <code>defcal</code> is one unit, as a gate is: it starts when its qubits and the frames its body names are
+free, and holds them all, the frames it plays little on too, until the last of them is done. The same
+statements in a <code>cal</code> hold each frame for what is on it alone. Its body is converted where the gate
+is used, so one that is never used is never refused. Nothing of a body is done after its <code>return</code>.</p>
+<p>A <code>defcal</code> is for the gates written after it: a gate before it is done as the device configuration
+says.</p>
+<p>A gate in the body of a <code>gate</code> is done by its <code>defcal</code> too: a gate that a <code>gate</code> defines is done gate
+by gate of its body when one of them, or one of theirs, has a <code>defcal</code>.</p>
+<p>A gate with a modifier is done by a <code>defcal</code> where it is another gate by name:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Gate</th><th>Done by the <code>defcal</code> of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>inv @ g</code>, for <code>g</code> one of <code>id</code>, <code>i</code>, <code>u0</code>, <code>x</code>, <code>y</code>, <code>z</code>, <code>h</code>, <code>cx</code>, <code>cy</code>, <code>cz</code>, <code>ch</code>, <code>swap</code>, <code>ccx</code>, <code>cswap</code>, <code>c3x</code>, <code>c4x</code>, <code>rccx</code></td><td><code>g</code></td></tr>
+<tr><td><code>inv @ g(θ)</code>, for <code>g</code> one of <code>rx</code>, <code>ry</code>, <code>rz</code>, <code>p</code>, <code>phase</code>, <code>u1</code>, <code>cp</code>, <code>cphase</code>, <code>cu1</code>, <code>crx</code>, <code>cry</code>, <code>crz</code>, <code>rxx</code>, <code>rzz</code></td><td><code>g(-θ)</code></td></tr>
+<tr><td><code>inv @ s</code>, <code>inv @ sdg</code>, <code>inv @ t</code>, <code>inv @ tdg</code>, <code>inv @ sx</code>, <code>inv @ sxdg</code></td><td><code>sdg</code>, <code>s</code>, <code>tdg</code>, <code>t</code>, <code>sxdg</code>, <code>sx</code></td></tr>
+<tr><td><code>ctrl @ g</code>, for <code>g</code> one of <code>x</code>, <code>y</code>, <code>z</code>, <code>h</code>, <code>p</code>, <code>phase</code>, <code>u1</code>, <code>rx</code>, <code>ry</code>, <code>rz</code>, <code>sx</code>, <code>cx</code>, <code>ccx</code>, <code>c3x</code>, <code>swap</code></td><td><code>cx</code>, <code>cy</code>, <code>cz</code>, <code>ch</code>, <code>cp</code>, <code>cphase</code>, <code>cu1</code>, <code>crx</code>, <code>cry</code>, <code>crz</code>, <code>csx</code>, <code>ccx</code>, <code>c3x</code>, <code>c4x</code>, <code>cswap</code></td></tr>
+<tr><td><code>pow(k) @ g</code>, for a whole <code>k</code></td><td><code>g</code>, done <code>k</code> times; the gate <code>inv @ g</code> is, for a negative <code>k</code>. At most 10,000 times.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Modifiers are taken one after the other, so <code>ctrl @ inv @ rz(θ)</code> is done by the <code>defcal</code> of
+<code>crz(-θ)</code>. A gate that a <code>gate</code> defines has its modifiers on each gate of its body: <code>inv @ g</code> is the
+gates of the body undone, the last one first, <code>ctrl @ g</code> each of them controlled, and <code>pow(k) @ g</code>
+the body <code>k</code> times. Any other gate with a modifier, such as <code>negctrl @ x</code> or <code>pow(0.5) @ x</code>, and one whose gate by name has no <code>defcal</code> for its qubits, is worked out as
+<a href="#gate-modifiers">without calibrations</a> and done as the device configuration says: a <code>defcal x</code>
+says what <code>x</code> is, and not what <code>negctrl @ x</code> is.</p>
+<h3 id="not-converted-in-a-calibration"><a class="header" href="#not-converted-in-a-calibration">Not converted in a calibration</a></h3>
+<p>These are <code>Unsupported</code>: a subroutine that is defined in a calibration; <code>input</code> and <code>include</code>;
+a <code>cal</code> in a block; and a <code>defcal</code> that returns what is not a capture.</p>
+<p>An <code>extern</code> of a built-in function, such as <code>extern gaussian(complex, duration, duration) -&gt; waveform;</code> or <code>extern capture_v1(frame, duration) -&gt; bit;</code> in a <code>cal</code> block, changes nothing if it has as many
+arguments as the function takes; an <code>extern</code> of anything else is <code>Unsupported</code>.</p>
+<h2 id="limits"><a class="header" href="#limits">Limits</a></h2>
+<p>A program nests at most 64 levels deep, all of these counted together: the body of a block, a loop,
+a branch, a case, a box, a subroutine, a calibration or a <code>durationof</code>; an included file; a gate
+definition that is done; a gate that is given a duration; and a call that is given to another call.
+A deeper one is refused with <a href="errors.html"><code>too_deep</code></a>, so that no program can overflow the stack:
+so a subroutine that calls itself in an <code>if</code> in a <code>for</code> does so 21 times, though calls alone may be
+64 deep, and each <code>else if</code> of a chain is a level. <code>inspect_program</code> counts blocks and included
+files so.</p>
+<p>The deepest program that is accepted is parsed and converted in less than 1 MiB of stack in a debug
+build and 256 KiB in a release build: half of what a secondary thread of macOS has.</p>
+<p>Converting takes at most 10 000 000 steps, so that no program takes it for ever: a step is a
+statement or a pass of a loop that is converted, a gate that a definition comes to, or a qubit or a
+value that one of these is on. A program that needs more is refused with
+<a href="errors.html"><code>too_much_work</code></a>. Boxes whose <a href="#stretches">stretches</a> are solved are inside one
+another at most 3 deep; a box with no delay by a stretch in it, but in boxes with a duration, is
+not one of them.</p>
+<h2 id="not-converted-yet"><a class="header" href="#not-converted-yet">Not converted yet</a></h2>
+<p>These are <code>Unsupported</code>:</p>
+<ul>
+<li><code>pow</code> with an exponent that is not a whole number, of gates on more than 5 qubits;</li>
+<li><code>for</code>, <code>while</code>, <code>if</code> and <code>switch</code> in a gate definition;</li>
+<li>a <code>while</code> on what is measured, a <code>for</code> over bits, and an <code>if</code> or a <code>switch</code> on what is measured
+that <a href="#an-if-on-what-is-measured">a cluster does not play on</a>;</li>
+<li><code>extern</code> of a function that is not built in, and <a href="#not-converted-in-a-calibration">some of OpenPulse</a>;</li>
+<li>an <code>output</code> of a <code>duration</code> or a <code>complex</code>, <a href="#outputs">some of what outputs take</a>, and
+<a href="#subroutines">some of what subroutines do</a>;</li>
+<li>variables that are not a <code>float</code>, an <code>angle</code>, an <code>int</code>, a <code>uint</code>, a <code>bool</code> or a <code>duration</code>;</li>
+<li>a constant, a variable or an alias of a block that has the name of a qubit, a bit or an alias
+outside it;</li>
+<li><a href="#stretches">some uses of <code>stretch</code></a> and <a href="#get_phase">of <code>get_phase</code></a>;</li>
+<li>versions of OpenQASM other than 3.0 and 3.1.</li>
+</ul>
+<h2 id="the-syntax-tree"><a class="header" href="#the-syntax-tree">The syntax tree</a></h2>
+<p><code>parse</code> gives the tree that <code>openqasm3</code>, the reference parser in Python, gives for the same program:
+the same nodes, with the same fields. As JSON, a node is an object with its type under <code>node</code> and
+where it is under <code>span</code>:</p>
+<pre><code class="language-json">{"node": "QuantumGate", "span": {"start_line": 9, "start_column": 0, "end_line": 9, "end_column": 3},
+ "annotations": [], "modifiers": [], "name": {"span": {...}, "name": "h"}, "arguments": [],
+ "qubits": [{"span": {...}, "name": "q"}], "duration": null}
+</code></pre>
+<p>In a span, lines count from 1 and columns from 0, as in the reference. A span ends at the last
+character of its node; the reference ends it at the first character of the node’s last token, so the
+two agree on where a node starts and not always on where it ends. The parser reads all of OpenQASM 3,
+also what is not converted yet.</p>
+<p>A tree is written back as text with <code>to_string</code>, as are a statement and an expression of it: a
+statement a line, the statements of a block four spaces deeper, and parentheses only where the
+precedence of operators needs them. A tree that <code>parse</code> gave is written as a program that parses to
+the same tree, spans aside. A tree keeps no comments, so none are written, and a number is written in
+base 10 however the program had it.</p>
+<p><code>qasm::format</code> writes the text of a program anew in the same way, and keeps its comments. A comment
+on a line of its own stays on one, above the statement it was above. One beside a statement stays
+beside it, and one within a statement goes to the end of its line. Of the blank lines between two
+statements, one is kept. An <code>else</code> with no statement is left out, unless its braces hold a comment.</p>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>let tree = qrace_control::qasm::parse("qubit q;h q;")?;
+assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
+<span class="boring">}</span></code></pre>
+<p>In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
+<code>@qrace.clock q0.ro</code> is the keyword <code>qrace</code> and the command <code>.clock q0.ro</code> there, and the
+keyword <code>qrace.clock</code> and the command <code>q0.ro</code> anywhere else.</p>
+<ul>
+<li>A whole number is at most 2^64 - 1, and a float is 64 bits.</li>
+<li>Statements and expressions nest at most 64 deep. Every operator in a row of them is a level, as
+it is in the tree: a sum of more than about 60 terms is refused, and can be split over constants.
+A statement with a block, such as an <code>if</code> or a <code>box</code>, is two levels: they nest 31 deep.</li>
+<li>A byte order mark at the start of a program is skipped.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/design.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/errors.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/design.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/errors.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

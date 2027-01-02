@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
+            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-326c95ba.js"></script>
@@ -230,13 +230,13 @@ func main() {
 }
 </code></pre>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.5
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.6
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
 <p>All components are packages of that module, which holds their libraries. The SDK’s page says
 <a href="../../sdk/reference/go.html#install">what its versions mean</a>.</p>
-<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.5/qrace-control/bindings/go/examples/run_sequence/main.go"><code>run_sequence</code></a> runs a sequence file on a cluster.</p>
+<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/qrace-control/bindings/go/examples/run_sequence/main.go"><code>run_sequence</code></a> runs a sequence file on a cluster.</p>
 <h2 id="the-api"><a class="header" href="#the-api">The API</a></h2>
 <p>Package <code>qblox</code> has the calls of the <a href="qblox-cluster.html#the-api">Rust API</a> as methods of
 <code>*qblox.Cluster</code>: <code>Connect</code>, <code>Close</code>, <code>GetIdentity</code>, <code>GetModules</code>, <code>UploadSequence</code>,
@@ -330,8 +330,8 @@ returns the <a href="openqasm.html#the-syntax-tree">syntax tree</a>, as JSON tex
 <code>qasm.ConvertToSchedule(program)</code> the <a href="schedule.html"><code>schedule.Schedule</code></a> the program is, to be run
 once: <code>Repetitions</code> of the options, or <code>schedule.WithRepetitions(n)</code>, says how many times it is
 run otherwise.</p>
-<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.5/qrace-control/bindings/go/examples/run_program/main.go"><code>run_program</code></a> runs a program file and counts what each bit
-measured, and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.5/qrace-control/bindings/go/examples/run_two_qubits/main.go"><code>run_two_qubits</code></a> first sets the flux biases on an SPI rack.</p>
+<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/qrace-control/bindings/go/examples/run_program/main.go"><code>run_program</code></a> runs a program file and counts what each bit
+measured, and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/qrace-control/bindings/go/examples/run_two_qubits/main.go"><code>run_two_qubits</code></a> first sets the flux biases on an SPI rack.</p>
 <h2 id="set-an-spi-rack"><a class="header" href="#set-an-spi-rack">Set an SPI rack</a></h2>
 <p>The package <code>github.com/qrace-org/qrace-go/control/spirack</code> sets and reads the currents
 and voltages of a <a href="spi-rack.html">Qblox SPI rack</a>.</p>
@@ -363,7 +363,7 @@ if errors.Is(err, context.Canceled) {
 	// Stopped part of the way: read where with rack.GetCurrent and a context of its own.
 }
 </code></pre>
-<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.5/qrace-control/bindings/go/examples/set_spi_rack/main.go"><code>set_spi_rack</code></a> sets one DAC and reads it back.</p>
+<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/qrace-control/bindings/go/examples/set_spi_rack/main.go"><code>set_spi_rack</code></a> sets one DAC and reads it back.</p>
 <h2 id="configurations-and-schedules"><a class="header" href="#configurations-and-schedules">Configurations and schedules</a></h2>
 <p>A hardware configuration, a device configuration, a schedule and a timed schedule are types of their
 own, not strings: <code>qblox.HardwareConfig</code>, <code>schedule.DeviceConfig</code>, <code>schedule.Schedule</code> and
@@ -506,7 +506,7 @@ if err != nil {
 }
 compiled, err := qblox.Compile(timed, hardware)
 </code></pre>
-<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.5/qrace-control/bindings/go/examples/run_schedule/main.go"><code>run_schedule</code></a> compiles and runs a schedule file and
+<p>The example <a href="https://github.com/qrace-org/qrace/blob/v2027.1.6/qrace-control/bindings/go/examples/run_schedule/main.go"><code>run_schedule</code></a> compiles and runs a schedule file and
 prints what it measured. With a device configuration as its last argument, the schedule is one of gates.</p>
 <h2 id="start-a-twin"><a class="header" href="#start-a-twin">Start a twin</a></h2>
 <p>Package <code>twin</code> starts a <a href="twin.html">digital twin</a> of the instruments, the wiring and the chip, for tests:</p>

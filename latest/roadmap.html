@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b0d20542.js";
+            window.path_to_searchindex_js = "searchindex-0da4403a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-326c95ba.js"></script>
@@ -191,8 +191,6 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
 <li>Linux with musl, as Alpine has.</li>
-<li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
-<code>qrace_control_operation_loop</code> does.</li>
 </ul>
 <h2 id="3-the-sdk"><a class="header" href="#3-the-sdk">3. The SDK</a></h2>
 <ul>
@@ -207,7 +205,7 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
-<li>A language server for OpenQASM 3, for editors, and drawings in notebooks.</li>
+<li>A language server for OpenQASM 3, for editors.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -230,7 +228,6 @@ if IMP published its protocol. Tabor Proteus does not: it has no phase or freque
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
 one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
-<li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>
 </ul>
 

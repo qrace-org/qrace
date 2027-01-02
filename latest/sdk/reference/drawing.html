@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
+            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-326c95ba.js"></script>
@@ -448,6 +448,32 @@ they are, so a page can also size the drawing itself.</p>
 image. Its sizes are in the units of its <code>viewBox</code>. It paints its own background, so it reads on any page.</p>
 <p>Its letters are in the monospace font of the reader’s machine. Every character of such a font is as wide as
 the next, which is how a box is made to fit its label.</p>
+<h3 id="in-a-notebook"><a class="header" href="#in-a-notebook">In a notebook</a></h3>
+<p>In a Jupyter notebook, a circuit at the end of a cell is shown as SVG:</p>
+<pre><code class="language-python">from qrace import QuantumCircuit
+
+circuit = QuantumCircuit(2, 2)
+circuit.h(0)
+circuit.cx(0, 1)
+circuit
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Kernel</th></tr>
+</thead>
+<tbody>
+<tr><td>Python</td><td>IPython</td></tr>
+<tr><td>R</td><td>IRkernel</td></tr>
+<tr><td>Ruby</td><td>IRuby</td></tr>
+<tr><td>Go</td><td>gophernotes</td></tr>
+<tr><td>C++</td><td>xeus-cling or xeus-cpp, <a href="cpp.html#in-a-notebook">set up for qrace</a></td></tr>
+<tr><td>JavaScript</td><td>Deno</td></tr>
+</tbody>
+</table>
+</div>
+<p>It has the default options. For others, and in other notebooks, give the text of the drawing to what the notebook shows an
+SVG with, as <code>IPython.display.SVG(circuit.draw("svg", scale=2))</code> in Python.</p>
 <h2 id="as-latex"><a class="header" href="#as-latex">As LaTeX</a></h2>
 <p><code>draw_latex</code> gives a circuit as the text of a LaTeX file, for a paper. It looks as the SVG drawing does, in the fonts of
 the paper and without colours.</p>
