@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3ad0d1ad.js"></script>
@@ -322,11 +322,11 @@ twin of the instruments and the chip as <code>qrace.twin</code>.
 </thead>
 <tbody>
 <tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
-<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.8")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.9")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
 <tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
 <tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
 <tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
-<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.8</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.8</a></td><td>In the same module</td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.9</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.9</a></td><td>In the same module</td></tr>
 <tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
 </tbody>
 </table>
@@ -355,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.8")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.9")],
     targets: [
         .executableTarget(
             name: "program",
@@ -857,6 +857,7 @@ that language does: exceptions in Java, promises in JavaScript, errors as values
 <li>Run chosen steps in a chosen order</li>
 <li>Go on from what an earlier session found</li>
 <li>Analyse a recorded dataset without an instrument</li>
+<li>Hold a session to limits: a program or a current beyond one is not played or set</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="design"><a class="header" href="#design">Design</a></h1>
@@ -3625,7 +3626,8 @@ let evaluation = qrace::evaluator::evaluate(&amp;program)?;
 <span class="boring">}</span></code></pre>
 <p><code>evaluate</code> stops at the first mistake. <code>find_mistakes</code> goes on, for an editor to show up to 20 while a program is written. It
 stops where what follows may depend on the mistake: after any statement but a gate, a barrier, a reset or a delay. It runs
-10,000 steps at most, and finds nothing in a program with inputs.</p>
+10,000 steps at most, and finds nothing in a program with inputs. <code>evaluate_briefly</code> does as <code>evaluate</code>, for as many steps as it
+is given.</p>
 <h2 id="qubits-and-bits-1"><a class="header" href="#qubits-and-bits-1">Qubits and bits</a></h2>
 <ul>
 <li>A qubit is numbered by where it is declared: the first qubit of the first <code>qubit</code> declaration is 0.</li>
@@ -5476,6 +5478,7 @@ line and column, as a compiler gives one:</p>
 <tr><td>Definition, references, rename</td><td>Of the names that the program declares</td></tr>
 <tr><td>Outline</td><td>The registers, variables, gates and subroutines of the program</td></tr>
 <tr><td>Formatting</td><td>As <a href="#qrace-fmt"><code>qrace fmt</code></a> does</td></tr>
+<tr><td>Drawing</td><td>The circuit of the program, as <a href="#the-drawing-of-a-circuit">a request of its own</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -5484,6 +5487,26 @@ first statement that does not parse. Of a program with inputs, and of what depen
 <code>qrace run</code></a> say it.</p>
 <p>Names are not checked in a calibration, which may use the ports and frames that a device declares, nor in a program that
 includes a file of its own. Of an OpenQASM 2 program only its syntax is checked, and formatting makes it OpenQASM 3.</p>
+<h2 id="the-drawing-of-a-circuit"><a class="header" href="#the-drawing-of-a-circuit">The drawing of a circuit</a></h2>
+<p>The request <code>qrace/draw</code> gives the circuit of an open program as SVG, for an editor that shows it beside the program:</p>
+<pre><code class="language-json">{"jsonrpc": "2.0", "id": 1, "method": "qrace/draw",
+ "params": {"textDocument": {"uri": "file:///bell.qasm"}, "theme": "dark", "width": 600}}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Parameter</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>theme</code></td><td><code>light</code>, unless given, or <code>dark</code></td></tr>
+<tr><td><code>width</code></td><td>The most that a row of the circuit is wide, in the units of the SVG: a longer circuit goes on in a row below. Without it there is one row</td></tr>
+</tbody>
+</table>
+</div>
+<p>The result has either the <code>svg</code>, one <code>&lt;svg&gt;</code> element, or the <code>reason</code> why there is none, for a person to read: <code>{"reason": "there are no gates to draw"}</code>. That is the reason for a program of pulses alone, and the pulses of a program with gates are left out.
+A program with a mistake in it has the mistake as its reason, with its line.</p>
+<p>An editor waits for the answer, so a circuit of more than 1,000 gates or 100 qubits is not drawn. <a href="#drawing"><code>draw_svg</code></a> draws
+those.</p>
 <h2 id="in-an-editor"><a class="header" href="#in-an-editor">In an editor</a></h2>
 <p>An editor starts the command <code>qrace lsp</code>, which comes with the <a href="#python-1">Python wheel</a> and talks over its standard input
 and output.</p>
@@ -5799,7 +5822,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
 <tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.8</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.9</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -6520,7 +6543,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.8")
+    implementation("io.github.qrace-org:qrace:2027.1.9")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -8704,10 +8727,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.8
+go get github.com/qrace-org/qrace-go@v0.2701.9
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.8 is <code>v0.2701.8</code> there.</p>
+fix. So qrace 2027.1.9 is <code>v0.2701.9</code> there.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
@@ -11652,6 +11675,8 @@ is <code>Unsupported</code>.</li>
 <code>xor</code> or <code>xnor</code> on other than two labels, are <code>InvalidInput</code>.</li>
 <li>In a <a href="#conditional-playback">schedule</a>, which has no times, it has a <code>body</code> instead.</li>
 </ul>
+<p>In Rust, <code>qblox::get_pulse_samples</code> gives the samples that a pulse plays, one each nanosecond: for its largest amplitude, or
+its energy.</p>
 <h3 id="loops-1"><a class="header" href="#loops-1">Loops</a></h3>
 <p>A <code>LoopOperation</code> is a loop that the instrument runs. It holds the operations of its first pass,
 each with its <code>time</code> from the start of the schedule, and is done <code>repetitions</code> times, a pass every
@@ -13884,7 +13909,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.8
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.9
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -15042,7 +15067,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.8")
+    implementation("io.github.qrace-org:qrace-control:2027.1.9")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16433,7 +16458,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.8</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.9</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16479,7 +16504,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.8</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.9</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -17301,6 +17326,9 @@ coupler.</li>
 <li><strong>Hardware configuration</strong>: <code>qblox-scheduler</code>’s, handed to qrace-control as it is.</li>
 <li><strong>The session</strong>: which qubits and couplers, the target node, the addresses of the instruments, an earlier
 run’s results to start from, and where to write.</li>
+<li><strong>Limits</strong>, if the one who runs the session is not to choose how far it goes. The check is the tuner’s and not
+qrace-control’s: it is about what a node plays over its whole run, and about currents, which are in no program.
+What a pulse plays is qrace-control’s to say, with <code>qblox::get_pulse_samples</code>.</li>
 </ul>
 <h2 id="what-it-keeps"><a class="header" href="#what-it-keeps">What it keeps</a></h2>
 <ul>
@@ -17426,6 +17454,7 @@ let config = SessionConfig {
     clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
     start: None,
     depends_on: BTreeMap::new(),
+    limits: None,
     output: Some("runs/today".into()),
     timeout: SessionConfig::DEFAULT_TIMEOUT,
 };
@@ -17602,6 +17631,7 @@ configuration may have a section for a caller’s node.</p>
 <tr><td><code>clusters</code></td><td>The address of each cluster of the hardware configuration, by its name.</td></tr>
 <tr><td><code>start</code></td><td>An earlier run’s results, laid over the device configuration.</td></tr>
 <tr><td><code>depends_on</code></td><td>Changes to what a node runs after, by its name: see <a href="#a-callers-own-nodes">A caller’s own nodes</a>.</td></tr>
+<tr><td><code>limits</code></td><td>How far the session may go: see <a href="#limits-3">Limits</a>. Without them, nothing is held back.</td></tr>
 <tr><td><code>output</code></td><td>The run’s folder. Nothing is written without one; an empty path is refused.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout.</td></tr>
 </tbody>
@@ -17691,6 +17721,68 @@ reaches the other.</li>
 </ul>
 <p>Both are settings of every node, in its <code>all</code> section, in hertz. tergite-tuner measures every qubit
 together.</p>
+<h3 id="limits-3"><a class="header" href="#limits-3">Limits</a></h3>
+<p>With <code>limits</code>, whoever hands out a chip says how far a session may go. Each program is checked after it is compiled and before
+it is played, and each current before it is set. What is beyond a limit fails its node with <code>InvalidInput</code>, and the error names
+the limit, the element and the value.</p>
+<pre><code class="language-toml">max_amplitude = { drive = 0.5, readout = 0.3, coupler = 0.5 }
+max_energy_per_shot = { drive = 1e-5, readout = 1e-4, coupler = 1e-5 }
+max_energy_per_run = { drive = 1e-2, readout = 1e-1, coupler = 1e-2 }
+max_frequency_offset = 100e6
+max_pulse_duration = 0.1
+max_samples_per_waveform = 16384
+max_capture_duration = 16e-6
+max_repetitions = 2000
+max_points = 5000
+max_run_duration = 600
+max_current = 2e-3
+
+[frequencies]
+"q06:mw-q06.01" = 4.8012e9
+"q06:mw-q06.12" = 4.5713e9
+"q06:res-q06.ro" = 6.5006e9
+"q06_q07:fl-q06_q07.cz" = 77.9e6
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Limit</th><th>Of what</th></tr>
+</thead>
+<tbody>
+<tr><td><code>max_amplitude</code></td><td>Each sample of a pulse, as a part of full scale, by kind: <code>drive</code>, <code>readout</code> or <code>coupler</code>.</td></tr>
+<tr><td><code>max_energy_per_shot</code></td><td>What one repetition of a program plays on a port, by kind: each sample’s magnitude squared, times the nanosecond it lasts, added up, in s.</td></tr>
+<tr><td><code>max_energy_per_run</code></td><td>The same over all that one run of a node plays.</td></tr>
+<tr><td><code>max_frequency_offset</code></td><td>How far, in Hz, a frame may be from its frequency in <code>frequencies</code>.</td></tr>
+<tr><td><code>max_pulse_duration</code></td><td>How long, in s, one repetition of a program lasts, with its delays and resets. A node measures all its points in each repetition.</td></tr>
+<tr><td><code>max_samples_per_waveform</code></td><td>The samples of one pulse, one each nanosecond.</td></tr>
+<tr><td><code>max_capture_duration</code></td><td>How long, in s, one capture lasts.</td></tr>
+<tr><td><code>max_repetitions</code></td><td>The repetitions of a program.</td></tr>
+<tr><td><code>max_points</code></td><td>The points a node sweeps of a qubit or a coupler: those of its sweeps multiplied, and for a coupler by its currents.</td></tr>
+<tr><td><code>max_run_duration</code></td><td>How long, in s, the programs of one run of a node play together. The ramps of the currents are not in it.</td></tr>
+<tr><td><code>max_current</code></td><td>The current of each coupler, in A, either way.</td></tr>
+<tr><td><code>frequencies</code></td><td>What each frame is measured from, by its port and clock as the hardware configuration names them.</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Every limit is given</strong>, and one that is left out or misspelt is refused: it would hold nothing back. A kind without an
+amplitude or an energy may not be played, and a frame that <code>frequencies</code> leaves out may not be used.</li>
+<li><strong>A frequency is measured from the one in the limits</strong>, and never from <code>start</code> or from what a node found. For a coupler behind a
+mixer, that is the frequency its frame plays at, and not that of its CZ.</li>
+<li><strong>A node is checked as a whole</strong> before it starts: all its programs, for all its qubits and currents. A node that searches measures
+only a part of them, so its <code>max_energy_per_run</code> and <code>max_run_duration</code> are checked as it goes, each program before it is
+played. So is a program whose frequencies follow a qubit. The currents are put back when such a node fails.</li>
+<li><strong>Currents</strong> are checked wherever they come from: a sweep, a parking current that a node found, and those of <code>start</code> and of the
+device configuration, which are set as the session opens. A DAC rounds a current to one of its steps, so that it may be up to
+0.4 µA beyond the limit. A coupler that is further beyond it before its node starts is not measured, as it would be put back
+there.</li>
+<li><strong>The hardware configuration may not change what is checked.</strong> A session with limits is not opened if it has <code>crosstalk</code>,
+<code>distortion_corrections</code>, an <code>init_offset_awg_path_I</code> or <code>init_offset_awg_path_Q</code>, or <code>latency_corrections</code> that differ on one
+port. An amplitude is a part of full scale: what a mixer correction or an attenuation makes of it is not in the limits, and
+the DC offsets of <code>mixer_corrections</code> are put out as they are given.</li>
+<li>Two pulses that overlap on one port are refused, as their amplitudes add up, and so is anything but pulses and captures. Ports
+that share an output are each checked by themselves. What only runs on a condition counts as played.</li>
+</ul>
 <h2 id="the-device-state"><a class="header" href="#the-device-state">The device state</a></h2>
 <p><code>session.get_state()</code> is the device state, and <code>results.json</code> is it as JSON, in tergite-tuner’s shape:</p>
 <pre><code class="language-json">{
@@ -17985,6 +18077,7 @@ none.</li>
 <tr><td><code>QraceTunerDeviceConfig</code></td><td>TOML, JSON</td><td>tergite-tuner’s <code>device_config.toml</code>.</td></tr>
 <tr><td><code>QraceTunerNodeConfig</code></td><td>TOML, JSON</td><td>Its <code>node_config.toml</code>.</td></tr>
 <tr><td><code>QraceTunerSpiConfig</code></td><td>TOML, JSON</td><td>Its <code>spi_config.toml</code>: the DAC biasing each coupler, its ramp and its limit.</td></tr>
+<tr><td><code>QraceTunerLimits</code></td><td>TOML, JSON</td><td><a href="#limits-3">How far a session may go</a>.</td></tr>
 <tr><td><code>QraceTunerHardwareConfig</code></td><td>JSON, YAML</td><td>qblox-scheduler’s hardware configuration, as qrace-control reads it.</td></tr>
 <tr><td><code>QraceTunerDeviceState</code></td><td>JSON, TOML</td><td>The device state, as tergite-tuner’s <code>results.json</code>.</td></tr>
 </tbody>
@@ -18015,6 +18108,7 @@ device file, and the two configurations. Each of these says one thing more, its 
 <tr><td><code>set_output(config, output)</code></td><td>The run’s folder. Nothing is written without one.</td></tr>
 <tr><td><code>set_timeout(config, timeout_ms)</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: from 1, and 60,000 if this is not called.</td></tr>
 <tr><td><code>add_dependency(config, node, nodes, node_count)</code></td><td>The nodes that a node runs after, in place of its own.</td></tr>
+<tr><td><code>set_limits(config, limits)</code></td><td>How far the session may go. Nothing is held back without them.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18221,7 +18315,7 @@ says.</p>
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-runner starts from.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code>, <code>Limits</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, and <a href="#limits-3">how far a session may go</a>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>DeviceState.transmons</code>, <code>.couplers</code>, <code>.statuses</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node.</td></tr>
 <tr><td><code>Session.open(*, qubits, device_config, hardware_config, clusters, ...)</code></td><td>Opens a session. The arguments are the fields of <a href="#the-sessions-configuration">the session’s configuration</a>: the documents above, qrace-control’s <code>HardwareConfig</code>, names, a <code>start</code> <code>DeviceState</code>, an <code>output</code> path; <code>timeout</code> is in seconds.</td></tr>
 <tr><td><code>Session.tune(target, on_progress=None)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>NodeRun</code>, by name, in the order they ran.</td></tr>
@@ -18321,9 +18415,9 @@ formats of files and the twin are those of <code>control/qblox</code>, <code>con
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>Limits</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
-<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
+<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>, and <code>Limits</code> are <a href="#limits-3">how far the session may go</a>.</td></tr>
 <tr><td><code>(*Session).Tune(ctx, target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
 <tr><td><code>(*Session).RunNode(ctx, node)</code></td><td>Runs one node for every element.</td></tr>
 <tr><td><code>(*Session).RunNodes(ctx, nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>
@@ -18407,9 +18501,9 @@ c++ -std=c++17 tune.cpp $(pkg-config --cflags --libs qrace-tuner) -o tune
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session(qubits, device_config, hardware_config, clusters, options)</code> connects to each cluster, by its name in the
 hardware configuration. The connections close when it is destroyed.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>from_file(path)</code>, read by the
-end of its name, <code>from_json(text)</code> and <code>to_json()</code>. The hardware configuration also reads YAML, with <code>from_yaml(text)</code>,
-and the others TOML, with <code>from_toml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>from_file(path)</code>,
+read by the end of its name, <code>from_json(text)</code> and <code>to_json()</code>. The hardware configuration also reads YAML, with
+<code>from_yaml(text)</code>, and the others TOML, with <code>from_toml(text)</code>.</p>
 <p>The <code>SessionOptions</code> may each be left out:</p>
 <div class="table-wrapper">
 <table>
@@ -18423,6 +18517,7 @@ and the others TOML, with <code>from_toml(text)</code>.</p>
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: 60 seconds if left out.</td></tr>
 <tr><td><code>depends_on</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18512,9 +18607,9 @@ dotnet pack src            # into packages/, a source for `dotnet add package`
 <p>It is built for Linux (x86_64 or arm64) and macOS (arm64).</p>
 <h2 id="open-a-session-1"><a class="header" href="#open-a-session-1">Open a session</a></h2>
 <p><code>Session.Open(options)</code> connects to each cluster, and disposing of the session closes the connections.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>FromFile(path)</code>, read by the
-end of its name, <code>FromJson(text)</code> and <code>ToJson()</code>. The hardware configuration also reads YAML, with <code>FromYaml(text)</code>, and
-the others TOML, with <code>FromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>FromFile(path)</code>, read
+by the end of its name, <code>FromJson(text)</code> and <code>ToJson()</code>. The hardware configuration also reads YAML, with
+<code>FromYaml(text)</code>, and the others TOML, with <code>FromToml(text)</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -18540,6 +18635,7 @@ the others TOML, with <code>FromToml(text)</code>.</p>
 <tr><td><code>Output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>Timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a minute if left out.</td></tr>
 <tr><td><code>DependsOn</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>Limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18638,9 +18734,9 @@ Linux or macOS too. <code>dart compile exe</code> cannot, and refuses.</p>
 <h2 id="open-a-session-2"><a class="header" href="#open-a-session-2">Open a session</a></h2>
 <p><code>Session.open(qubits:, deviceConfig:, hardwareConfig:, clusters:, ...)</code> connects to each cluster, by its name in the
 hardware configuration. <code>close()</code> closes the connections.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read by the end
-of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with <code>fromYaml(text)</code>, and the
-others TOML, with <code>fromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read
+by the end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with
+<code>fromYaml(text)</code>, and the others TOML, with <code>fromToml(text)</code>.</p>
 <p>The other arguments may each be left out:</p>
 <div class="table-wrapper">
 <table>
@@ -18654,6 +18750,7 @@ others TOML, with <code>fromToml(text)</code>.</p>
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a <code>Duration</code>, of 60 seconds if left out.</td></tr>
 <tr><td><code>dependsOn</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18753,16 +18850,16 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.8")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.9")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
 module: Java warns of one that calls a library of C.</p>
 <h2 id="open-a-session-3"><a class="header" href="#open-a-session-3">Open a session</a></h2>
 <p><code>Session.open(options)</code> connects to each cluster, and <code>close()</code> closes the connections.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read by the
-end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with <code>fromYaml(text)</code>, and
-the others TOML, with <code>fromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read
+by the end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with
+<code>fromYaml(text)</code>, and the others TOML, with <code>fromToml(text)</code>.</p>
 <p><code>new SessionOptions(qubits, deviceConfig, hardwareConfig, clusters)</code> has the qubits to tune, which the device file
 numbers from 0 in this order, what is known of the chip, what its clusters are wired to, and the address of each cluster
 by its name there. Each other option is given to a copy of the options:</p>
@@ -18778,6 +18875,7 @@ by its name there. Each other option is given to a copy of the options:</p>
 <tr><td><code>withOutput(folder)</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>withTimeout(duration)</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a minute if left out.</td></tr>
 <tr><td><code>withDependsOn(nodes)</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>withLimits(limits)</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18872,9 +18970,9 @@ scripts/build-package.sh   # with the addon for this system; says where the pack
 <h2 id="open-a-session-4"><a class="header" href="#open-a-session-4">Open a session</a></h2>
 <p><code>Session.open(options)</code> connects to each cluster, and gives a promise of a <code>Session</code>. <code>close()</code> closes the connections,
 and so does the end of a block that declares the session with <code>using</code>, where the language has it.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read by the
-end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with <code>fromYaml(text)</code>, and
-the others TOML, with <code>fromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read
+by the end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with
+<code>fromYaml(text)</code>, and the others TOML, with <code>fromToml(text)</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -18900,6 +18998,7 @@ the others TOML, with <code>fromToml(text)</code>.</p>
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out.</td></tr>
 <tr><td><code>dependsOn</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18988,9 +19087,9 @@ scripts/build-package.sh   # an archive in packages/, with the library for this 
 <h2 id="open-a-session-5"><a class="header" href="#open-a-session-5">Open a session</a></h2>
 <p><code>session_open(qubits, device_config, hardware_config, clusters, ...)</code> connects to each cluster, by its name in the
 hardware configuration. <code>close(session)</code> closes the connections.</p>
-<p><code>read_device_config(file)</code>, <code>read_node_config</code>, <code>read_hardware_config</code>, <code>read_spi_config</code> and <code>read_device_state</code> read a
-file by the end of its name. <code>parse_device_config(text, format = "json")</code> and its like read a text, and <code>to_json(x)</code> gives
-one. The hardware configuration is also read from YAML, and the others from TOML.</p>
+<p><code>read_device_config(file)</code>, <code>read_node_config</code>, <code>read_hardware_config</code>, <code>read_spi_config</code>, <code>read_limits</code> and
+<code>read_device_state</code> read a file by the end of its name. <code>parse_device_config(text, format = "json")</code> and its like read a
+text, and <code>to_json(x)</code> gives one. The hardware configuration is also read from YAML, and the others from TOML.</p>
 <p>The other arguments may each be left out:</p>
 <div class="table-wrapper">
 <table>
@@ -19004,6 +19103,7 @@ one. The hardware configuration is also read from YAML, and the others from TOML
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out.</td></tr>
 <tr><td><code>depends_on</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -19084,8 +19184,8 @@ gem install --local "$(scripts/build-package.sh)"   # with the library for this 
 <h2 id="open-a-session-6"><a class="header" href="#open-a-session-6">Open a session</a></h2>
 <p><code>Session.open(qubits:, device_config:, hardware_config:, clusters:, ...)</code> connects to each cluster, by its name in the
 hardware configuration. With a block, the connections close at its end; without one, <code>close</code> closes them.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>from_file(path)</code>, read by the
-end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to_h</code>. The hardware configuration also reads YAML, with
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>from_file(path)</code>,
+read by the end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to_h</code>. The hardware configuration also reads YAML, with
 <code>from_yaml(text)</code>, and the others TOML, with <code>from_toml(text)</code>.</p>
 <p>The other arguments may each be left out:</p>
 <div class="table-wrapper">
@@ -19100,6 +19200,7 @@ end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out.</td></tr>
 <tr><td><code>depends_on</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -19184,7 +19285,7 @@ out and give the session the address of each cluster: <code>["cluster0": "192.16
 <h2 id="open-a-session-7"><a class="header" href="#open-a-session-7">Open a session</a></h2>
 <p><code>Session(qubits:deviceConfig:hardwareConfig:clusters:...)</code> connects to each cluster, by its name in the hardware
 configuration. <code>close()</code> closes the connections, and so does letting go of the session.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> are each made with
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> are each made with
 <code>init(contentsOfFile:)</code>, read by the end of the file’s name, or <code>init(json:)</code>, and have <code>toJSON()</code>. The hardware
 configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOML, with <code>init(toml:)</code>.</p>
 <p>The other arguments may each be left out:</p>
@@ -19200,6 +19301,7 @@ configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOM
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a <code>Duration</code>, of 60 seconds if left out.</td></tr>
 <tr><td><code>dependencies</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="#limits-3">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -21130,6 +21232,12 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <li>Integers of more than 64 bits.</li>
 <li>A <code>for</code> over the bits of a register.</li>
 </ul>
+<h2 id="4-the-tuner"><a class="header" href="#4-the-tuner">4. The tuner</a></h2>
+<p><a href="https://github.com/qrace-org/qrace/blob/main/plans/tuner.md">The plan</a> has the details.</p>
+<ul>
+<li>Nodes as data: a node read from a text with its program, its sweeps and the name of its fit, in all languages, and the
+tuner’s own written so too. Only Rust can add a node today.</li>
+</ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
@@ -21138,7 +21246,8 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
-<li>An extension for VS Code, which starts <code>qrace lsp</code> and colours a program.</li>
+<li>An extension for VS Code, which starts <code>qrace lsp</code> and colours a program. Later it also signs in to a
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a> and runs jobs there.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -21168,14 +21277,27 @@ one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202718---2027-01-02"><a class="header" href="#202718---2027-01-02">[2027.1.8] - 2027-01-02</a></h2>
+<h2 id="202719---2027-01-02"><a class="header" href="#202719---2027-01-02">[2027.1.9] - 2027-01-02</a></h2>
+<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-control</strong> in Rust: <code>qblox::get_pulse_samples</code> gives the samples that a pulse of a timed schedule plays.</li>
+<li><strong>qrace-sdk</strong>: the language server draws the circuit of a program, or says why there is none, at the request <code>qrace/draw</code>.</li>
+<li><strong>qrace-sdk</strong> in Rust: <code>evaluator::evaluate_briefly</code> evaluates a program for a number of steps at most.</li>
+<li><strong>qrace-tuner</strong> in all ten languages: <code>limits</code> of a session, and a program or a current beyond one fails its node before it
+is played or set. In Rust, a <code>SessionConfig</code> that is written out needs <code>limits: None</code> to hold nothing back, as before.</li>
+</ul>
 <h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>: a <code>barrier</code> or a <code>delay</code> on very many qubits no longer takes seconds, in which an editor waited too.</li>
+</ul>
+<h2 id="202718---2027-01-02"><a class="header" href="#202718---2027-01-02">[2027.1.8] - 2027-01-02</a></h2>
+<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: a program includes files at most 100 times together. Twenty short files that each include the next one twice
 took many seconds, and a few more would never have ended.</li>
 </ul>
 <h2 id="202717---2027-01-02"><a class="header" href="#202717---2027-01-02">[2027.1.7] - 2027-01-02</a></h2>
-<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>: <code>qrace lsp</code> serves an editor: it finds the mistakes in an OpenQASM 3 program, finishes words, shows how a name is
 declared, renames it, and formats.</li>
@@ -21186,20 +21308,20 @@ declared, renames it, and formats.</li>
 <li><strong>qrace-control</strong> and <strong>qrace-sdk</strong> in Rust compile to WebAssembly, without the serial port of an SPI rack and without <code>Provider</code>.
 Simulations there take a <code>seed</code>, as those without one may repeat.</li>
 </ul>
-<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
+<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>: a <code>for</code> over bits is refused as what is not evaluated yet, and no longer as a mistake.</li>
 <li><strong>qrace-sdk</strong>: the documentation named a function <code>pow(a, b)</code>, which OpenQASM 3 programs cannot call: the word is that of the
 modifier. <code>a ** b</code> is the power.</li>
 </ul>
 <h2 id="202716---2027-01-02"><a class="header" href="#202716---2027-01-02">[2027.1.6] - 2027-01-02</a></h2>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.
 It showed the name of the object, or the drawing as text.</li>
 </ul>
 <h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
-<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
+<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
 <ul>
 <li>Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.</li>
 </ul>
@@ -21209,7 +21331,7 @@ It showed the name of the object, or the drawing as text.</li>
 four were only compiled.</li>
 </ul>
 <h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
-<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
+<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
 <ul>
 <li>Go and Swift: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> have
 a changelog, the documentation, examples and tests of their own. Each was only the code and a README.</li>
@@ -21219,7 +21341,7 @@ a changelog, the documentation, examples and tests of their own. Each was only t
 <li>Go: <strong>qrace-sdk</strong> is imported as <code>qrace "github.com/qrace-org/qrace-go/sdk"</code>, beside <code>control</code> and <code>tuner</code>, where it was the root
 of the module. Nothing else in a program changes.</li>
 </ul>
-<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
+<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
 which made a calibration take several times as long and moved what was read.</li>
@@ -21227,7 +21349,7 @@ which made a calibration take several times as long and moved what was read.</li
 partly a port of, with their authors and licences. It left them out.</li>
 </ul>
 <h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
-<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
+<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
 <ul>
 <li>R: the packages run on macOS too, on Apple silicon.</li>
 <li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
@@ -21255,7 +21377,7 @@ finds the curve of more couplers. Its dataset is NaN at the frequencies that a c
 <li><strong>qrace-tuner</strong> in Rust: <code>SpiConfig</code> and <code>SpiDac</code> are those of <code>qrace_control::spirack</code>, read by <code>parse_spi_config</code> and
 <code>read_spi_config</code>. The other languages read them as before.</li>
 </ul>
-<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
+<h3 id="fixed-4"><a class="header" href="#fixed-4">Fixed</a></h3>
 <ul>
 <li>Rust: <code>qrace-control</code>, <code>qrace-twin</code> and <code>qrace-tuner</code> have a README on crates.io, and that of <code>qrace</code> has an example.</li>
 <li><strong>qrace-tuner</strong> writes into <code>results.json</code> at once that the qubits of a coupler parked elsewhere are to be calibrated again.
@@ -21264,7 +21386,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
 <p>The same code as 2027.1.1, under a new number.</p>
 <h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
-<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
+<h3 id="added-6"><a class="header" href="#added-6">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
@@ -21276,7 +21398,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
 </ul>
-<h3 id="fixed-4"><a class="header" href="#fixed-4">Fixed</a></h3>
+<h3 id="fixed-5"><a class="header" href="#fixed-5">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
 <li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
@@ -21286,7 +21408,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-6"><a class="header" href="#added-6">Added</a></h3>
+<h3 id="added-7"><a class="header" href="#added-7">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
@@ -21335,6 +21457,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
 <tr><td><code>tools</code></td><td>What checks all of them, and what draws the documentation’s drawings</td></tr>
+<tr><td><code>plans</code></td><td>What is planned in detail, for items of the roadmap that are too long for it</td></tr>
 </tbody>
 </table>
 </div>
@@ -21458,7 +21581,7 @@ the repository’s own <code>release.yml</code>, which fetches the package by it
 and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
 with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.8 is <code>v0.2701.8</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.9 is <code>v0.2701.9</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
@@ -21472,7 +21595,7 @@ says why. No attribution footers.</li>
 <code>Added</code>, <code>Changed</code> or <code>Fixed</code>. It starts with the component, and says in one or two sentences what changed and what one
 would have hit before. The reasoning goes in the commit’s body.</li>
 <li><a href="#roadmap">ROADMAP.md</a> lists only what is left to do. The commit that finishes an item deletes it there, and one that
-finds or leaves a gap adds it.</li>
+finds or leaves a gap adds it. A long item has a page in <code>plans</code>, which goes with it.</li>
 </ul>
 <h2 id="documentation"><a class="header" href="#documentation">Documentation</a></h2>
 <p>One <a href="https://rust-lang.github.io/mdBook/">mdBook</a> in <code>docs</code> holds all pages. Those of a component are in its own folder, and

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -231,9 +231,9 @@ c++ -std=c++17 tune.cpp $(pkg-config --cflags --libs qrace-tuner) -o tune
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session(qubits, device_config, hardware_config, clusters, options)</code> connects to each cluster, by its name in the
 hardware configuration. The connections close when it is destroyed.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>from_file(path)</code>, read by the
-end of its name, <code>from_json(text)</code> and <code>to_json()</code>. The hardware configuration also reads YAML, with <code>from_yaml(text)</code>,
-and the others TOML, with <code>from_toml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>from_file(path)</code>,
+read by the end of its name, <code>from_json(text)</code> and <code>to_json()</code>. The hardware configuration also reads YAML, with
+<code>from_yaml(text)</code>, and the others TOML, with <code>from_toml(text)</code>.</p>
 <p>The <code>SessionOptions</code> may each be left out:</p>
 <div class="table-wrapper">
 <table>
@@ -247,6 +247,7 @@ and the others TOML, with <code>from_toml(text)</code>.</p>
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: 60 seconds if left out.</td></tr>
 <tr><td><code>depends_on</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="session.html#limits">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -223,9 +223,9 @@ dotnet pack src            # into packages/, a source for `dotnet add package`
 <p>It is built for Linux (x86_64 or arm64) and macOS (arm64).</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session.Open(options)</code> connects to each cluster, and disposing of the session closes the connections.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>FromFile(path)</code>, read by the
-end of its name, <code>FromJson(text)</code> and <code>ToJson()</code>. The hardware configuration also reads YAML, with <code>FromYaml(text)</code>, and
-the others TOML, with <code>FromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>FromFile(path)</code>, read
+by the end of its name, <code>FromJson(text)</code> and <code>ToJson()</code>. The hardware configuration also reads YAML, with
+<code>FromYaml(text)</code>, and the others TOML, with <code>FromToml(text)</code>.</p>
 <div class="table-wrapper">
 <table>
 <thead>
@@ -251,6 +251,7 @@ the others TOML, with <code>FromToml(text)</code>.</p>
 <tr><td><code>Output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>Timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a minute if left out.</td></tr>
 <tr><td><code>DependsOn</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>Limits</code></td><td><a href="session.html#limits">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3ad0d1ad.js"></script>
@@ -198,6 +198,12 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <li>Integers of more than 64 bits.</li>
 <li>A <code>for</code> over the bits of a register.</li>
 </ul>
+<h2 id="4-the-tuner"><a class="header" href="#4-the-tuner">4. The tuner</a></h2>
+<p><a href="https://github.com/qrace-org/qrace/blob/main/plans/tuner.md">The plan</a> has the details.</p>
+<ul>
+<li>Nodes as data: a node read from a text with its program, its sweeps and the name of its fit, in all languages, and the
+tuner’s own written so too. Only Rust can add a node today.</li>
+</ul>
 <h2 id="later"><a class="header" href="#later">Later</a></h2>
 <h3 id="the-system"><a class="header" href="#the-system">The system</a></h3>
 <ul>
@@ -206,7 +212,8 @@ it. How the parts work today is in the design of each: <a href="sdk/design.html"
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
-<li>An extension for VS Code, which starts <code>qrace lsp</code> and colours a program.</li>
+<li>An extension for VS Code, which starts <code>qrace lsp</code> and colours a program. Later it also signs in to a
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a> and runs jobs there.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>

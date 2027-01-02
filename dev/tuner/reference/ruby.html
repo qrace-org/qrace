@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -217,8 +217,8 @@ gem install --local "$(scripts/build-package.sh)"   # with the library for this 
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session.open(qubits:, device_config:, hardware_config:, clusters:, ...)</code> connects to each cluster, by its name in the
 hardware configuration. With a block, the connections close at its end; without one, <code>close</code> closes them.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>from_file(path)</code>, read by the
-end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to_h</code>. The hardware configuration also reads YAML, with
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>from_file(path)</code>,
+read by the end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to_h</code>. The hardware configuration also reads YAML, with
 <code>from_yaml(text)</code>, and the others TOML, with <code>from_toml(text)</code>.</p>
 <p>The other arguments may each be left out:</p>
 <div class="table-wrapper">
@@ -233,6 +233,7 @@ end of its name, <code>from_json(text)</code>, <code>to_json</code> and <code>to
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out.</td></tr>
 <tr><td><code>depends_on</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="session.html#limits">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>

@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3ad0d1ad.js"></script>
@@ -184,14 +184,27 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202718---2027-01-02"><a class="header" href="#202718---2027-01-02">[2027.1.8] - 2027-01-02</a></h2>
+<h2 id="202719---2027-01-02"><a class="header" href="#202719---2027-01-02">[2027.1.9] - 2027-01-02</a></h2>
+<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-control</strong> in Rust: <code>qblox::get_pulse_samples</code> gives the samples that a pulse of a timed schedule plays.</li>
+<li><strong>qrace-sdk</strong>: the language server draws the circuit of a program, or says why there is none, at the request <code>qrace/draw</code>.</li>
+<li><strong>qrace-sdk</strong> in Rust: <code>evaluator::evaluate_briefly</code> evaluates a program for a number of steps at most.</li>
+<li><strong>qrace-tuner</strong> in all ten languages: <code>limits</code> of a session, and a program or a current beyond one fails its node before it
+is played or set. In Rust, a <code>SessionConfig</code> that is written out needs <code>limits: None</code> to hold nothing back, as before.</li>
+</ul>
 <h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong>: a <code>barrier</code> or a <code>delay</code> on very many qubits no longer takes seconds, in which an editor waited too.</li>
+</ul>
+<h2 id="202718---2027-01-02"><a class="header" href="#202718---2027-01-02">[2027.1.8] - 2027-01-02</a></h2>
+<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: a program includes files at most 100 times together. Twenty short files that each include the next one twice
 took many seconds, and a few more would never have ended.</li>
 </ul>
 <h2 id="202717---2027-01-02"><a class="header" href="#202717---2027-01-02">[2027.1.7] - 2027-01-02</a></h2>
-<h3 id="added"><a class="header" href="#added">Added</a></h3>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>: <code>qrace lsp</code> serves an editor: it finds the mistakes in an OpenQASM 3 program, finishes words, shows how a name is
 declared, renames it, and formats.</li>
@@ -202,20 +215,20 @@ declared, renames it, and formats.</li>
 <li><strong>qrace-control</strong> and <strong>qrace-sdk</strong> in Rust compile to WebAssembly, without the serial port of an SPI rack and without <code>Provider</code>.
 Simulations there take a <code>seed</code>, as those without one may repeat.</li>
 </ul>
-<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
+<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>: a <code>for</code> over bits is refused as what is not evaluated yet, and no longer as a mistake.</li>
 <li><strong>qrace-sdk</strong>: the documentation named a function <code>pow(a, b)</code>, which OpenQASM 3 programs cannot call: the word is that of the
 modifier. <code>a ** b</code> is the power.</li>
 </ul>
 <h2 id="202716---2027-01-02"><a class="header" href="#202716---2027-01-02">[2027.1.6] - 2027-01-02</a></h2>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.
 It showed the name of the object, or the drawing as text.</li>
 </ul>
 <h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
-<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
+<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
 <ul>
 <li>Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.</li>
 </ul>
@@ -225,7 +238,7 @@ It showed the name of the object, or the drawing as text.</li>
 four were only compiled.</li>
 </ul>
 <h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
-<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
+<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
 <ul>
 <li>Go and Swift: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> have
 a changelog, the documentation, examples and tests of their own. Each was only the code and a README.</li>
@@ -235,7 +248,7 @@ a changelog, the documentation, examples and tests of their own. Each was only t
 <li>Go: <strong>qrace-sdk</strong> is imported as <code>qrace "github.com/qrace-org/qrace-go/sdk"</code>, beside <code>control</code> and <code>tuner</code>, where it was the root
 of the module. Nothing else in a program changes.</li>
 </ul>
-<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
+<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
 which made a calibration take several times as long and moved what was read.</li>
@@ -243,7 +256,7 @@ which made a calibration take several times as long and moved what was read.</li
 partly a port of, with their authors and licences. It left them out.</li>
 </ul>
 <h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
-<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
+<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
 <ul>
 <li>R: the packages run on macOS too, on Apple silicon.</li>
 <li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
@@ -271,7 +284,7 @@ finds the curve of more couplers. Its dataset is NaN at the frequencies that a c
 <li><strong>qrace-tuner</strong> in Rust: <code>SpiConfig</code> and <code>SpiDac</code> are those of <code>qrace_control::spirack</code>, read by <code>parse_spi_config</code> and
 <code>read_spi_config</code>. The other languages read them as before.</li>
 </ul>
-<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
+<h3 id="fixed-4"><a class="header" href="#fixed-4">Fixed</a></h3>
 <ul>
 <li>Rust: <code>qrace-control</code>, <code>qrace-twin</code> and <code>qrace-tuner</code> have a README on crates.io, and that of <code>qrace</code> has an example.</li>
 <li><strong>qrace-tuner</strong> writes into <code>results.json</code> at once that the qubits of a coupler parked elsewhere are to be calibrated again.
@@ -280,7 +293,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
 <p>The same code as 2027.1.1, under a new number.</p>
 <h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
-<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
+<h3 id="added-6"><a class="header" href="#added-6">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
@@ -292,7 +305,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
 </ul>
-<h3 id="fixed-4"><a class="header" href="#fixed-4">Fixed</a></h3>
+<h3 id="fixed-5"><a class="header" href="#fixed-5">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
 <li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
@@ -302,7 +315,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-6"><a class="header" href="#added-6">Added</a></h3>
+<h3 id="added-7"><a class="header" href="#added-7">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>

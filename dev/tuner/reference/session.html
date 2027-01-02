@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -203,6 +203,7 @@ let config = SessionConfig {
     clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
     start: None,
     depends_on: BTreeMap::new(),
+    limits: None,
     output: Some("runs/today".into()),
     timeout: SessionConfig::DEFAULT_TIMEOUT,
 };
@@ -379,6 +380,7 @@ configuration may have a section for a caller’s node.</p>
 <tr><td><code>clusters</code></td><td>The address of each cluster of the hardware configuration, by its name.</td></tr>
 <tr><td><code>start</code></td><td>An earlier run’s results, laid over the device configuration.</td></tr>
 <tr><td><code>depends_on</code></td><td>Changes to what a node runs after, by its name: see <a href="#a-callers-own-nodes">A caller’s own nodes</a>.</td></tr>
+<tr><td><code>limits</code></td><td>How far the session may go: see <a href="#limits">Limits</a>. Without them, nothing is held back.</td></tr>
 <tr><td><code>output</code></td><td>The run’s folder. Nothing is written without one; an empty path is refused.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout.</td></tr>
 </tbody>
@@ -468,6 +470,68 @@ reaches the other.</li>
 </ul>
 <p>Both are settings of every node, in its <code>all</code> section, in hertz. tergite-tuner measures every qubit
 together.</p>
+<h3 id="limits"><a class="header" href="#limits">Limits</a></h3>
+<p>With <code>limits</code>, whoever hands out a chip says how far a session may go. Each program is checked after it is compiled and before
+it is played, and each current before it is set. What is beyond a limit fails its node with <code>InvalidInput</code>, and the error names
+the limit, the element and the value.</p>
+<pre><code class="language-toml">max_amplitude = { drive = 0.5, readout = 0.3, coupler = 0.5 }
+max_energy_per_shot = { drive = 1e-5, readout = 1e-4, coupler = 1e-5 }
+max_energy_per_run = { drive = 1e-2, readout = 1e-1, coupler = 1e-2 }
+max_frequency_offset = 100e6
+max_pulse_duration = 0.1
+max_samples_per_waveform = 16384
+max_capture_duration = 16e-6
+max_repetitions = 2000
+max_points = 5000
+max_run_duration = 600
+max_current = 2e-3
+
+[frequencies]
+"q06:mw-q06.01" = 4.8012e9
+"q06:mw-q06.12" = 4.5713e9
+"q06:res-q06.ro" = 6.5006e9
+"q06_q07:fl-q06_q07.cz" = 77.9e6
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Limit</th><th>Of what</th></tr>
+</thead>
+<tbody>
+<tr><td><code>max_amplitude</code></td><td>Each sample of a pulse, as a part of full scale, by kind: <code>drive</code>, <code>readout</code> or <code>coupler</code>.</td></tr>
+<tr><td><code>max_energy_per_shot</code></td><td>What one repetition of a program plays on a port, by kind: each sample’s magnitude squared, times the nanosecond it lasts, added up, in s.</td></tr>
+<tr><td><code>max_energy_per_run</code></td><td>The same over all that one run of a node plays.</td></tr>
+<tr><td><code>max_frequency_offset</code></td><td>How far, in Hz, a frame may be from its frequency in <code>frequencies</code>.</td></tr>
+<tr><td><code>max_pulse_duration</code></td><td>How long, in s, one repetition of a program lasts, with its delays and resets. A node measures all its points in each repetition.</td></tr>
+<tr><td><code>max_samples_per_waveform</code></td><td>The samples of one pulse, one each nanosecond.</td></tr>
+<tr><td><code>max_capture_duration</code></td><td>How long, in s, one capture lasts.</td></tr>
+<tr><td><code>max_repetitions</code></td><td>The repetitions of a program.</td></tr>
+<tr><td><code>max_points</code></td><td>The points a node sweeps of a qubit or a coupler: those of its sweeps multiplied, and for a coupler by its currents.</td></tr>
+<tr><td><code>max_run_duration</code></td><td>How long, in s, the programs of one run of a node play together. The ramps of the currents are not in it.</td></tr>
+<tr><td><code>max_current</code></td><td>The current of each coupler, in A, either way.</td></tr>
+<tr><td><code>frequencies</code></td><td>What each frame is measured from, by its port and clock as the hardware configuration names them.</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Every limit is given</strong>, and one that is left out or misspelt is refused: it would hold nothing back. A kind without an
+amplitude or an energy may not be played, and a frame that <code>frequencies</code> leaves out may not be used.</li>
+<li><strong>A frequency is measured from the one in the limits</strong>, and never from <code>start</code> or from what a node found. For a coupler behind a
+mixer, that is the frequency its frame plays at, and not that of its CZ.</li>
+<li><strong>A node is checked as a whole</strong> before it starts: all its programs, for all its qubits and currents. A node that searches measures
+only a part of them, so its <code>max_energy_per_run</code> and <code>max_run_duration</code> are checked as it goes, each program before it is
+played. So is a program whose frequencies follow a qubit. The currents are put back when such a node fails.</li>
+<li><strong>Currents</strong> are checked wherever they come from: a sweep, a parking current that a node found, and those of <code>start</code> and of the
+device configuration, which are set as the session opens. A DAC rounds a current to one of its steps, so that it may be up to
+0.4 µA beyond the limit. A coupler that is further beyond it before its node starts is not measured, as it would be put back
+there.</li>
+<li><strong>The hardware configuration may not change what is checked.</strong> A session with limits is not opened if it has <code>crosstalk</code>,
+<code>distortion_corrections</code>, an <code>init_offset_awg_path_I</code> or <code>init_offset_awg_path_Q</code>, or <code>latency_corrections</code> that differ on one
+port. An amplitude is a part of full scale: what a mixer correction or an attenuation makes of it is not in the limits, and
+the DC offsets of <code>mixer_corrections</code> are put out as they are given.</li>
+<li>Two pulses that overlap on one port are refused, as their amplitudes add up, and so is anything but pulses and captures. Ports
+that share an output are each checked by themselves. What only runs on a condition counts as played.</li>
+</ul>
 <h2 id="the-device-state"><a class="header" href="#the-device-state">The device state</a></h2>
 <p><code>session.get_state()</code> is the device state, and <code>results.json</code> is it as JSON, in tergite-tuner’s shape:</p>
 <pre><code class="language-json">{
