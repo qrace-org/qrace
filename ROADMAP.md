@@ -18,6 +18,15 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - Integers of more than 64 bits.
 - A `for` over the bits of a register.
 
+## 4. The tuner
+
+Both are in [the plan](./plans/tuner.md), in this order.
+
+- Limits on frequencies, amplitudes, currents and lengths, which a session is held to before a program is played or a
+  current is set.
+- Nodes as data: a node read from a text with its program, its sweeps and the name of its fit, in all languages, and the
+  tuner's own written so too. Only Rust can add a node today.
+
 ## Later
 
 ### The system
@@ -46,10 +55,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 ### The tuner
 
-- Nodes as data: a node read from a text with its program, its sweeps and the name of its fit, in all languages, and the
-  tuner's own written so too. Only Rust can add a node today. What such a text has in it is in
-  `plans/calibration.md` of [qrace-cloud](https://github.com/qrace-org/qrace-cloud), under "Nodes as data".
-- Limits on frequencies, amplitudes, currents and lengths, which each program of a session is held to before it is played.
 - `coupler_dc_spectroscopy` stores no curve for about one coupler in 17 swept over ±3 mA with its qubits' pull, and one in
   11 if their peaks are off by up to two steps.
 - `coupler_dc_spectroscopy` stores a wrong curve for a few couplers whose qubits' peaks are off by up to two steps: about

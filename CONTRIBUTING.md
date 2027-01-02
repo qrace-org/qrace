@@ -17,6 +17,7 @@ Each component has a page of its own, for what differs there: [the control libra
 | `qrace-sdk` | The SDK: builds, draws, simulates and sends circuits. Its Rust crate, `qrace`, has the other libraries too, each behind a feature |
 | `docs` | The documentation's site, with a link to each component's own pages |
 | `tools` | What checks all of them, and what draws the documentation's drawings |
+| `plans` | What is planned in detail, for items of the roadmap that are too long for it |
 
 ## The components stay apart
 
@@ -165,7 +166,7 @@ with a new version.
   `Added`, `Changed` or `Fixed`. It starts with the component, and says in one or two sentences what changed and what one
   would have hit before. The reasoning goes in the commit's body.
 - [ROADMAP.md](./ROADMAP.md) lists only what is left to do. The commit that finishes an item deletes it there, and one that
-  finds or leaves a gap adds it.
+  finds or leaves a gap adds it. A long item has a page in `plans`, which goes with it.
 
 ## Documentation
 
