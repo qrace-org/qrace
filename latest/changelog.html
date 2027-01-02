@@ -38,7 +38,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-4c1da8af.js";
+            window.path_to_searchindex_js = "searchindex-4f96d748.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-3ad0d1ad.js"></script>
@@ -184,6 +184,12 @@
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
+<h2 id="202718---2027-01-02"><a class="header" href="#202718---2027-01-02">[2027.1.8] - 2027-01-02</a></h2>
+<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<ul>
+<li><strong>qrace-control</strong>: a program includes files at most 100 times together. Twenty short files that each include the next one twice
+took many seconds, and a few more would never have ended.</li>
+</ul>
 <h2 id="202717---2027-01-02"><a class="header" href="#202717---2027-01-02">[2027.1.7] - 2027-01-02</a></h2>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
 <ul>
@@ -196,7 +202,7 @@ declared, renames it, and formats.</li>
 <li><strong>qrace-control</strong> and <strong>qrace-sdk</strong> in Rust compile to WebAssembly, without the serial port of an SPI rack and without <code>Provider</code>.
 Simulations there take a <code>seed</code>, as those without one may repeat.</li>
 </ul>
-<h3 id="fixed"><a class="header" href="#fixed">Fixed</a></h3>
+<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong>: a <code>for</code> over bits is refused as what is not evaluated yet, and no longer as a mistake.</li>
 <li><strong>qrace-sdk</strong>: the documentation named a function <code>pow(a, b)</code>, which OpenQASM 3 programs cannot call: the word is that of the
@@ -229,7 +235,7 @@ a changelog, the documentation, examples and tests of their own. Each was only t
 <li>Go: <strong>qrace-sdk</strong> is imported as <code>qrace "github.com/qrace-org/qrace-go/sdk"</code>, beside <code>control</code> and <code>tuner</code>, where it was the root
 of the module. Nothing else in a program changes.</li>
 </ul>
-<h3 id="fixed-1"><a class="header" href="#fixed-1">Fixed</a></h3>
+<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
 <ul>
 <li><strong>qrace-control</strong>: the twin no longer plays the mixer corrections of a sequencer. In 2027.1.3 they put a second sideband out,
 which made a calibration take several times as long and moved what was read.</li>
@@ -265,7 +271,7 @@ finds the curve of more couplers. Its dataset is NaN at the frequencies that a c
 <li><strong>qrace-tuner</strong> in Rust: <code>SpiConfig</code> and <code>SpiDac</code> are those of <code>qrace_control::spirack</code>, read by <code>parse_spi_config</code> and
 <code>read_spi_config</code>. The other languages read them as before.</li>
 </ul>
-<h3 id="fixed-2"><a class="header" href="#fixed-2">Fixed</a></h3>
+<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
 <ul>
 <li>Rust: <code>qrace-control</code>, <code>qrace-twin</code> and <code>qrace-tuner</code> have a README on crates.io, and that of <code>qrace</code> has an example.</li>
 <li><strong>qrace-tuner</strong> writes into <code>results.json</code> at once that the qubits of a coupler parked elsewhere are to be calibrated again.
@@ -286,7 +292,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <li><strong>qrace-sdk</strong>, <strong>qrace-control</strong> and <strong>qrace-tuner</strong> in Go: every call that reaches a server or an instrument takes a
 <code>context.Context</code> first, and ends once it is done. It takes the place of <code>StopRamp</code> of a rack and <code>Stop</code> of a tuner’s session.</li>
 </ul>
-<h3 id="fixed-3"><a class="header" href="#fixed-3">Fixed</a></h3>
+<h3 id="fixed-4"><a class="header" href="#fixed-4">Fixed</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> downloads what a job measured once. Every language downloaded it twice, and again for each <code>status()</code> afterwards.</li>
 <li><strong>qrace-sdk</strong> gives up on a download when nothing has come for 30 seconds, and no longer when all of it takes more than 5 minutes.</li>
