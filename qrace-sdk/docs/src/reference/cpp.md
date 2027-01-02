@@ -87,7 +87,7 @@ The program finds the library in the unpacked folder when it runs. The program a
 | `count_ops()` | A `std::map` of names and numbers |
 | `instructions()` | [What the circuit does](evaluation.md#instructions), each gate, measurement and wait: its `name`, `params`, `qubits` and `clbits`, and for an `if_else` a `condition`, an `if_block` and an `else_block` |
 | `draw()`, `draw({100})` | The circuit as [text](drawing.md), in lines of 100 characters. -1 is one line, however long |
-| `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `width`, a `scale` and a `theme`, `Theme::light` or `Theme::dark` |
+| `draw_svg(options)` | The circuit as SVG. `SvgOptions` has a `fold`, a `width`, a `scale` and a `theme`, `Theme::light` or `Theme::dark`. [A notebook](drawing.md#in-a-notebook) shows a circuit so |
 | `draw_latex(options)` | The circuit as [LaTeX](drawing.md#as-latex), for a paper. `LatexOptions` has a `fold` |
 
 A list of qubits is written `{0, 1}`, or is any container of whole numbers, such as a `std::vector<int>`. One qubit is

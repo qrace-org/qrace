@@ -27,7 +27,6 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 - A build for the browser, and a page to try circuits on.
 - A language server for OpenQASM 3, for editors.
-- Notebooks of Go, C++ and Node that show a circuit by itself, as those of Python, R, Ruby and Deno do.
 - Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.
 - Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.
 

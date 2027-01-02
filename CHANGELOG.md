@@ -7,8 +7,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Added
 
-- **qrace-sdk**: a Jupyter notebook of Python, R, Ruby or JavaScript in Deno shows a circuit as SVG. It showed the name of the
-  object, or the drawing as text.
+- **qrace-sdk** in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.
+  It showed the name of the object, or the drawing as text.
 
 ## [2027.1.5] - 2027-01-01
 

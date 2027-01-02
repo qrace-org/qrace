@@ -174,7 +174,7 @@ the next, which is how a box is made to fit its label.
 
 ### In a notebook
 
-In a Jupyter notebook, a circuit at the end of a cell is shown as SVG in Python, R, Ruby, and JavaScript in Deno:
+In a Jupyter notebook, a circuit at the end of a cell is shown as SVG:
 
 ```python
 from qrace import QuantumCircuit
@@ -185,7 +185,16 @@ circuit.cx(0, 1)
 circuit
 ```
 
-It has the default options. For others, and in the other languages, give the text of the drawing to what the notebook shows an
+| Language | Kernel |
+|---|---|
+| Python | IPython |
+| R | IRkernel |
+| Ruby | IRuby |
+| Go | gophernotes |
+| C++ | xeus-cling, and xeus-cpp with `xcpp::display(circuit)` of `<xcpp/xdisplay.hpp>` |
+| JavaScript | Deno |
+
+It has the default options. For others, and in other notebooks, give the text of the drawing to what the notebook shows an
 SVG with, as `IPython.display.SVG(circuit.draw("svg", scale=2))` in Python.
 
 ## As LaTeX

@@ -25,3 +25,10 @@
 #include <qrace/statevector.hpp>
 #include <qrace/transpiler.hpp>
 #include <qrace/whole_number.hpp>
+
+// The interpreters of Jupyter's notebooks, which bring the JSON library that this needs.
+#if defined(__CLING__) || defined(__CLANG_REPL__)
+#if __has_include(<nlohmann/json.hpp>)
+#include <qrace/notebook.hpp>
+#endif
+#endif

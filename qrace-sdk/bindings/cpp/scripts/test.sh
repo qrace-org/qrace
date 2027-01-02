@@ -47,6 +47,11 @@ if [ -z "${QRACE_SKIPS_TESTS:-}" ]; then
     compile tests "$cpp_dir/tests/main.cpp" "$cpp_dir/tests/second_unit.cpp"
     "$work_dir/tests" "$repository_dir"
 
+    echo "What a notebook shows:"
+    compile notebook -D__CLING__ "-I$cpp_dir/tests/notebook" "$cpp_dir/tests/notebook/main.cpp"
+    "$work_dir/notebook"
+    echo "ok"
+
     echo "What is to be refused by the compiler:"
     # C++20 has a character type that C++17 does not.
     for standard in c++17 c++20; do

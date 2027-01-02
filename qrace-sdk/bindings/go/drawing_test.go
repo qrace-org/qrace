@@ -50,6 +50,26 @@ func TestACircuitIsDrawnAsSVGInASizeAndForAPage(t *testing.T) {
 	RequireEqual(t, Must(circuit.DrawSVG(&qrace.SVGOptions{})), svg)
 }
 
+func TestANotebookShowsACircuitAsSVG(t *testing.T) {
+	circuit := MakeBellPair()
+
+	shown := circuit.SimpleRender()
+
+	RequireEqual(t, shown, map[string]any{
+		"image/svg+xml": Must(circuit.DrawSVG(nil)),
+		"text/plain":    Must(circuit.Draw(nil)),
+	})
+}
+
+func TestANotebookShowsWhatIsWrongWithACircuit(t *testing.T) {
+	circuit := MakeBellPair()
+	circuit.H(7)
+
+	shown := circuit.SimpleRender()
+
+	RequireEqual(t, shown, map[string]any{"text/plain": circuit.Err().Error()})
+}
+
 func TestACircuitIsDrawnAsLaTeXInRowsOfAsManyColumnsAsAskedFor(t *testing.T) {
 	circuit := MakeBellPair()
 
