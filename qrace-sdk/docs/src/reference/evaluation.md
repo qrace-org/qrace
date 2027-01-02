@@ -39,7 +39,7 @@ stops where what follows may depend on the mistake: after any statement but a ga
   `x[40ns] q;`: they say how long it is played, and not what it does.
 - **Values are worked out**: `int`, `uint`, `float`, `angle`, `complex` and `bool`, their operators, casts, `pi`, `tau`,
   `euler`, and the functions `sin`, `cos`, `tan`, `arcsin`, `arccos`, `arctan`, `exp`, `log`, `sqrt`, `floor`,
-  `ceiling`, `mod`, `pow`, `real` and `imag`. A `complex` has `+`, `-`, `*`, `/`, `**`, `exp` and `sqrt`. Two
+  `ceiling`, `mod`, `real` and `imag`. A `complex` has `+`, `-`, `*`, `/`, `**`, `exp` and `sqrt`. Two
   integers divide to an integer: `1 / 2` is 0. `popcount(x)`, `rotl(x, n)` and `rotr(x, n)` are of bits and of
   integers with a size.
 - **A sized integer wraps around** when it is given a value or changed: a `uint[4]` at 15 is 0 after `+= 1`, and an

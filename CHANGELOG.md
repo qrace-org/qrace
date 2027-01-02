@@ -15,6 +15,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 ### Fixed
 
 - **qrace-sdk**: a `for` over bits is refused as what is not evaluated yet, and no longer as a mistake.
+- **qrace-sdk**: the documentation named a function `pow(a, b)`, which OpenQASM 3 programs cannot call: the word is that of the
+  modifier. `a ** b` is the power.
 
 ## [2027.1.6] - 2027-01-02
 
