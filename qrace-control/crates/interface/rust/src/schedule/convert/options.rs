@@ -25,7 +25,7 @@ use crate::qasm::parse;
 use serde::{Deserialize, Serialize};
 
 use super::tracks::Tracks;
-use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, Place, get_error};
+use super::{Converter, GATE_LIBRARIES, MAX_DEPTH, MAX_INCLUDES, Place, get_error};
 use crate::schedule::device::QuantumDevice;
 use crate::schedule::pulse::PulseOperation;
 use crate::schedule::untimed::{LoopStrategy, Schedule};
@@ -278,6 +278,12 @@ pub(super) fn get_tree(trees: &Trees, filename: &str) -> Result<Rc<Program>> {
         .clone()
 }
 
+/// The error of a program that includes files too many times.
+pub(super) fn get_too_many_includes(span: Span) -> Error {
+    let message = format!("files that are included more than {MAX_INCLUDES} times together");
+    get_error(ErrorKind::Unsupported, span, &message)
+}
+
 /// What is around what is given a duration.
 pub(super) struct Untimed {
     schedule: Schedule,
@@ -339,6 +345,7 @@ impl Converter<'_> {
         let tree = get_tree(&self.trees, filename).map_err(wrap)?;
         check_are_at_top(&tree.statements).map_err(wrap)?;
         self.included.push(filename.to_owned());
+        self.include_count += 1;
         let outer = self.file.replace(Rc::from(filename));
         let result = self.add_body(&tree.statements);
         self.file = outer;
@@ -365,6 +372,9 @@ impl Converter<'_> {
         if self.included.len() >= MAX_DEPTH {
             let message = format!("files that include one another more than {MAX_DEPTH} deep");
             return Err(get_error(ErrorKind::Unsupported, span, &message));
+        }
+        if self.include_count >= MAX_INCLUDES {
+            return Err(get_too_many_includes(span));
         }
         Ok(())
     }

@@ -690,6 +690,7 @@ options.includes.insert("mygates.inc".to_owned(), std::fs::read_to_string("mygat
 
 - A file may include files, at most 64 deep, and may start with `OPENQASM 3;`. One that includes
   itself, directly or through another, is `InvalidInput`.
+- A program and its files include files at most 100 times together. More is `Unsupported`.
 - An `include` is at the top of a program or of a file, not in a block.
 - What a file declares is declared in the program: a gate, a constant, a subroutine, a calibration.
   A file that is included twice declares everything twice, which is `InvalidInput`: there is no

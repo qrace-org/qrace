@@ -99,6 +99,9 @@ const MAX_DEPTH: usize = 64;
 /// them, and they multiply, so this one bounds the stack: the deepest program that is accepted
 /// is converted in less than 1 MiB of stack in a debug build and 256 KiB in a release build.
 const MAX_LEVELS: usize = 64;
+/// The most times that files are included, all of them together: a few files that each include
+/// the next one twice would take years.
+const MAX_INCLUDES: usize = 100;
 
 /// Converts the syntax tree of an OpenQASM 3 program to a schedule that is run once.
 ///
@@ -349,6 +352,8 @@ struct Converter<'a> {
     used_inputs: BTreeSet<String>,
     /// The files that include one another that the statement that is converted is in.
     included: Vec<String>,
+    /// How many times files have been included, those that are done among them.
+    include_count: usize,
     /// The files that are included, parsed. `Rc`: a copy of the converter shares them.
     trees: Rc<options::Trees>,
     /// The file that what is converted is written in; none for the program itself.
@@ -470,6 +475,7 @@ impl<'a> Converter<'a> {
             has_to_write_out: Cell::new(false),
             used_inputs: BTreeSet::new(),
             included: Vec::new(),
+            include_count: 0,
             trees: Rc::new(trees),
             file: None,
             computation: outputs::Computation::default(),

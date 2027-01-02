@@ -331,3 +331,33 @@ fn a_program_that_is_only_inspected_is_bounded_too() {
     let deep = get_files(63, (&"{ ".repeat(60), &" }".repeat(60)), "qubit q;");
     check_is_too_deep("inspected, far too deep", inspect(&deep));
 }
+
+#[test]
+fn files_that_include_the_next_one_twice_are_refused_soon() {
+    let program = "include \"0\";";
+    let files: BTreeMap<String, String> = (0..40)
+        .map(|i| (i.to_string(), format!("include \"{}\";", i + 1).repeat(2)))
+        .chain([("40".to_owned(), String::new())])
+        .collect();
+
+    let inspected = inspect_program(program, &files).unwrap_err();
+    let converted = convert(program, &with(|options| options.includes = files)).unwrap_err();
+
+    for error in [inspected, converted] {
+        assert_eq!(error.kind, ErrorKind::Unsupported);
+        let reason = "files that are included more than 100 times together";
+        assert!(error.message.ends_with(reason), "{error}");
+    }
+}
+
+#[test]
+fn a_program_includes_files_100_times() {
+    let files = BTreeMap::from([("empty".to_owned(), String::new())]);
+    let options = with(|options| options.includes = files.clone());
+    for (count, is_taken) in [(100, true), (101, false)] {
+        let program = "include \"empty\";\n".repeat(count);
+
+        assert_eq!(inspect_program(&program, &files).is_ok(), is_taken);
+        assert_eq!(convert(&program, &options).is_ok(), is_taken);
+    }
+}

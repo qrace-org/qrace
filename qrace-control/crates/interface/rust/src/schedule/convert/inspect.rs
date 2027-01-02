@@ -25,9 +25,9 @@ use serde::Serialize;
 use super::calibrations::is_of_calibration;
 use super::definitions::get_names;
 use super::options::get_error_in_file;
-use super::options::{Trees, get_tree, parse_includes};
+use super::options::{Trees, get_too_many_includes, get_tree, parse_includes};
 use super::values::{Value, Variables};
-use super::{GATE_LIBRARIES, MAX_DEPTH, MAX_LEVELS, get_error, get_too_deep};
+use super::{GATE_LIBRARIES, MAX_DEPTH, MAX_INCLUDES, MAX_LEVELS, get_error, get_too_deep};
 
 /// What a program declares.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
@@ -87,6 +87,8 @@ struct Inspection<'a> {
     constants: Variables,
     summary: ProgramSummary,
     included: Vec<String>,
+    /// How many times files have been included, those that are done among them.
+    include_count: usize,
     depth: usize,
     /// How many blocks and files are inside one another.
     levels: usize,
@@ -115,6 +117,7 @@ pub fn inspect_program(
         constants: Variables::default(),
         summary: ProgramSummary::default(),
         included: Vec::new(),
+        include_count: 0,
         depth: 0,
         levels: 0,
         failed: BTreeMap::new(),
@@ -354,6 +357,7 @@ impl<'a> Inspection<'a> {
         self.check_can_include(span, filename)?;
         self.levels += 1;
         self.included.push(filename.to_owned());
+        self.include_count += 1;
         let result = match get_tree(&self.trees, filename) {
             Ok(tree) => self.add_tree(text, &tree),
             Err(error) => Err(error),
@@ -378,7 +382,7 @@ impl<'a> Inspection<'a> {
         Err(get_error(ErrorKind::InvalidInput, span, &message).with_detail(detail))
     }
 
-    /// Refuses a file that is included from inside itself, or too deep.
+    /// Refuses a file that is included from inside itself, too deep, or after too many others.
     fn check_can_include(&self, span: Span, filename: &str) -> Result<()> {
         if self.included.iter().any(|open| open == filename) || self.included.len() >= MAX_DEPTH {
             let message =
@@ -387,6 +391,9 @@ impl<'a> Inspection<'a> {
         }
         if self.levels >= MAX_LEVELS {
             return Err(get_too_deep(span));
+        }
+        if self.include_count >= MAX_INCLUDES {
+            return Err(get_too_many_includes(span));
         }
         Ok(())
     }
