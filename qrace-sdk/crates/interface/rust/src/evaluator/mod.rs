@@ -38,6 +38,7 @@ mod evaluate;
 mod evaluation;
 mod hardware_qubits;
 mod inputs;
+mod mistakes;
 mod modifiers;
 mod roundings;
 mod scopes;
@@ -54,6 +55,7 @@ pub use evaluation::{
     get_size,
 };
 pub use inputs::{bind_inputs, check_inputs, get_input_names};
+pub use mistakes::find_mistakes;
 pub use qrace_control::gates::one_qubit::Matrix;
 pub use roundings::Roundings;
 pub use standard_gates::{STANDARD_GATES, StandardGate, get_operation, get_standard_gate};

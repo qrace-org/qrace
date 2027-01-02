@@ -10,6 +10,10 @@ let evaluation = qrace::evaluator::evaluate(&program)?;
 // evaluation.instructions: h on qubit 0, h on qubit 1
 ```
 
+`evaluate` stops at the first mistake. `find_mistakes` goes on, for an editor to show up to 20 while a program is written. It
+stops where what follows may depend on the mistake: after any statement but a gate, a barrier, a reset or a delay. It runs
+10,000 steps at most, and finds nothing in a program with inputs.
+
 ## Qubits and bits
 
 - A qubit is numbered by where it is declared: the first qubit of the first `qubit` declaration is 0.

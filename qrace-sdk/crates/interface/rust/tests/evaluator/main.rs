@@ -13,5 +13,6 @@
 //! What a program comes to.
 
 mod evaluate;
+mod mistakes;
 mod run;
 mod utils;
