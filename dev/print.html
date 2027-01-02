@@ -39,7 +39,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-b0d20542.js";
+            window.path_to_searchindex_js = "searchindex-0da4403a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-326c95ba.js"></script>
@@ -322,11 +322,11 @@ twin of the instruments and the chip as <code>qrace.twin</code>.
 </thead>
 <tbody>
 <tr><td>Rust</td><td><code>cargo add qrace</code></td><td>Features of the same crate: <code>cargo add qrace --features control,twin,tuner</code></td></tr>
-<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.5")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
+<tr><td>Java</td><td><code>implementation("io.github.qrace-org:qrace:2027.1.6")</code> in Gradle, from Maven Central</td><td><code>…:qrace-control:…</code> and <code>…:qrace-tuner:…</code></td></tr>
 <tr><td>C#</td><td><code>dotnet add package Qrace</code></td><td><code>Qrace.Control</code> and <code>Qrace.Tuner</code></td></tr>
 <tr><td>Ruby</td><td><code>gem install qrace</code></td><td><code>qrace-control</code> and <code>qrace-tuner</code></td></tr>
 <tr><td>Dart</td><td><code>dart pub add qrace</code></td><td><code>qrace_control</code> and <code>qrace_tuner</code></td></tr>
-<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.5</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.5</a></td><td>In the same module</td></tr>
+<tr><td>Go</td><td><code>go get github.com/qrace-org/qrace-go@v0.2701.6</code>, from <a href="https://github.com/qrace-org/qrace-go">qrace-go</a>. It is <a href="#go">Go’s form of 2027.1.6</a></td><td>In the same module</td></tr>
 <tr><td>Swift</td><td><a href="#swift">A <code>Package.swift</code></a> that names <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a></td><td>In the same package</td></tr>
 </tbody>
 </table>
@@ -355,7 +355,7 @@ import PackageDescription
 let package = Package(
     name: "program",
     platforms: [.macOS(.v14)],
-    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.5")],
+    dependencies: [.package(url: "https://github.com/qrace-org/qrace-swift", exact: "2027.1.6")],
     targets: [
         .executableTarget(
             name: "program",
@@ -4890,6 +4890,32 @@ they are, so a page can also size the drawing itself.</p>
 image. Its sizes are in the units of its <code>viewBox</code>. It paints its own background, so it reads on any page.</p>
 <p>Its letters are in the monospace font of the reader’s machine. Every character of such a font is as wide as
 the next, which is how a box is made to fit its label.</p>
+<h3 id="in-a-notebook"><a class="header" href="#in-a-notebook">In a notebook</a></h3>
+<p>In a Jupyter notebook, a circuit at the end of a cell is shown as SVG:</p>
+<pre><code class="language-python">from qrace import QuantumCircuit
+
+circuit = QuantumCircuit(2, 2)
+circuit.h(0)
+circuit.cx(0, 1)
+circuit
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Language</th><th>Kernel</th></tr>
+</thead>
+<tbody>
+<tr><td>Python</td><td>IPython</td></tr>
+<tr><td>R</td><td>IRkernel</td></tr>
+<tr><td>Ruby</td><td>IRuby</td></tr>
+<tr><td>Go</td><td>gophernotes</td></tr>
+<tr><td>C++</td><td>xeus-cling or xeus-cpp, <a href="#in-a-notebook-1">set up for qrace</a></td></tr>
+<tr><td>JavaScript</td><td>Deno</td></tr>
+</tbody>
+</table>
+</div>
+<p>It has the default options. For others, and in other notebooks, give the text of the drawing to what the notebook shows an
+SVG with, as <code>IPython.display.SVG(circuit.draw("svg", scale=2))</code> in Python.</p>
 <h2 id="as-latex"><a class="header" href="#as-latex">As LaTeX</a></h2>
 <p><code>draw_latex</code> gives a circuit as the text of a LaTeX file, for a paper. It looks as the SVG drawing does, in the fonts of
 the paper and without colours.</p>
@@ -5694,7 +5720,7 @@ may then be half changed: free it, and use it for nothing else.</li>
 <tr><td><code>qrace_job_result_get_meas_level(result, &amp;meas_level)</code></td><td>How far the backend worked out what it measured.</td></tr>
 <tr><td><code>qrace_job_result_get_measured_bit_count(result, index, &amp;count)</code>, <code>qrace_job_result_get_points(result, index, measured_bit, &amp;points, &amp;point_count)</code></td><td>The points of each measured bit, at the other levels. They are the result’s.</td></tr>
 <tr><td><code>qrace_job_result_free(result)</code></td><td>Frees the result of a job.</td></tr>
-<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.5</code>.</td></tr>
+<tr><td><code>qrace_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.6</code>.</td></tr>
 <tr><td><code>qrace_format_qasm(qasm, &amp;formatted)</code></td><td>A program written the one way the library writes OpenQASM 3, with its comments.</td></tr>
 <tr><td><code>qrace_convert_qasm2(qasm, &amp;converted)</code></td><td>An OpenQASM 2 program <a href="#openqasm-2">as OpenQASM 3</a>, each statement on the line it was on.</td></tr>
 <tr><td><code>qrace_last_error_message()</code></td><td>The message of the calling thread’s last failure, or an empty text. Never null.</td></tr>
@@ -5786,7 +5812,7 @@ promise is kept. An observable and a target may be closed too.</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>toQasm()</code></td><td></td></tr>
 <tr><td><code>countOps()</code></td><td>A <code>Map</code> of names to numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>ifBlock</code> and an <code>elseBlock</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, width, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none</td></tr>
+<tr><td><code>draw()</code>, <code>draw('text', { fold })</code>, <code>draw('svg', { fold, width, scale, theme })</code>, <code>draw('latex', { fold })</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>'light'</code> or <code>'dark'</code>, and a <code>fold</code> of -1 is none. <a href="#in-a-notebook">A notebook</a> of Deno shows a circuit as SVG</td></tr>
 </tbody>
 </table>
 </div>
@@ -6415,7 +6441,7 @@ public class Bell {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.5")
+    implementation("io.github.qrace-org:qrace:2027.1.6")
 }
 </code></pre>
 <p>Java asks that a program allows its packages to call a library of C, and warns of it from version 24 on, unless it is
@@ -6753,6 +6779,20 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 </code></pre>
 <p>The program finds the library in the unpacked folder when it runs. The program above is
 <code>bindings/cpp/examples/bell.cpp</code>.</p>
+<h3 id="in-a-notebook-1"><a class="header" href="#in-a-notebook-1">In a notebook</a></h3>
+<p>A Jupyter notebook, with a kernel for C++17, is told where the unpacked folder is before a cell has <code>#include &lt;qrace.hpp&gt;</code>. The
+library ends in <code>.dylib</code> on macOS. With xeus-cling, that is a cell of its own:</p>
+<pre><code class="language-c++">#pragma cling add_include_path("&lt;the unpacked folder&gt;/include")
+#pragma cling load("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so")
+</code></pre>
+<p>With xeus-cpp, set <code>CPLUS_INCLUDE_PATH=&lt;the unpacked folder&gt;/include</code> before Jupyter is started, and load the library:</p>
+<pre><code class="language-c++">#include &lt;CppInterOp/CppInterOp.h&gt;
+Cpp::LoadLibrary("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so");
+</code></pre>
+<p>A circuit at the end of a cell is <a href="#in-a-notebook">shown as SVG</a> by xeus-cling. In xeus-cpp, include
+<code>&lt;xcpp/xdisplay.hpp&gt;</code> and call <code>xcpp::display(circuit)</code>.</p>
+<p>On Linux on arm64, take xeus-cpp, and add <code>"-mno-outline-atomics"</code> to the <code>argv</code> in the kernel’s <code>kernel.json</code>, without which it
+finds no atomic operations. xeus-cling 0.13 of conda-forge does not start there.</p>
 <h2 id="circuits-4"><a class="header" href="#circuits-4">Circuits</a></h2>
 <p><a href="#circuits">Circuits</a> says what each method does. In C++ they are:</p>
 <div class="table-wrapper">
@@ -6779,7 +6819,7 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 <tr><td><code>count_ops()</code></td><td>A <code>std::map</code> of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw({100})</code></td><td>The circuit as <a href="#drawing">text</a>, in lines of 100 characters. -1 is one line, however long</td></tr>
-<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code></td></tr>
+<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code>. <a href="#in-a-notebook">A notebook</a> shows a circuit so</td></tr>
 <tr><td><code>draw_latex(options)</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper. <code>LatexOptions</code> has a <code>fold</code></td></tr>
 </tbody>
 </table>
@@ -7470,7 +7510,7 @@ the other components, all of the same version:</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td><code>copy.copy</code> and <code>copy.deepcopy</code> do what <code>copy</code> does. A circuit can be pickled, for another process to have</td></tr>
 <tr><td><code>count_ops()</code></td><td>A dict of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw("text", fold=100)</code>, <code>draw("svg", fold=25, width=600, scale=2, theme="dark")</code>, <code>draw("latex", fold=25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw()</code>, <code>draw("text", fold=100)</code>, <code>draw("svg", fold=25, width=600, scale=2, theme="dark")</code>, <code>draw("latex", fold=25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text, and <a href="#in-a-notebook">a notebook</a> as SVG</td></tr>
 </tbody>
 </table>
 </div>
@@ -7735,7 +7775,7 @@ puts circuit.to_qasm
 <tr><td><code>copy</code>, <code>depth</code>, <code>size</code>, <code>to_qasm</code></td><td><code>dup</code> and <code>clone</code> do what <code>copy</code> does</td></tr>
 <tr><td><code>count_ops</code></td><td>A Hash of names and numbers</td></tr>
 <tr><td><code>instructions</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text</td></tr>
+<tr><td><code>draw</code>, <code>draw(:text, fold: 100)</code>, <code>draw(:svg, fold: 25, width: 600, scale: 2, theme: :dark)</code>, <code>draw(:latex, fold: 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>:light</code> or <code>:dark</code>, and a <code>fold</code> of -1 is none. <code>puts circuit</code> draws it as text, and <a href="#in-a-notebook">a notebook</a> as SVG</td></tr>
 </tbody>
 </table>
 </div>
@@ -8320,7 +8360,7 @@ from 1. In R they are:</p>
 <tr><td><code>copy()</code>, <code>depth()</code>, <code>size()</code>, <code>to_qasm()</code></td><td></td></tr>
 <tr><td><code>count_ops()</code></td><td>A vector of numbers, with the names of the operations</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
-<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text</td></tr>
+<tr><td><code>draw()</code>, <code>draw("text", fold = 100)</code>, <code>draw("svg", fold = 25, width = 600, scale = 2, theme = "dark")</code>, <code>draw("latex", fold = 25)</code></td><td>The circuit as <a href="#drawing">text, SVG or LaTeX</a>. A theme is <code>"light"</code> or <code>"dark"</code>, and a <code>fold</code> of -1 is none. <code>print(circuit)</code> draws it as text, and <a href="#in-a-notebook">a notebook</a> as SVG</td></tr>
 </tbody>
 </table>
 </div>
@@ -8585,10 +8625,10 @@ has, or on macOS (arm64).</p>
 <p><code>go get</code> fetches it, with <a href="#go-1">control</a> and
 <a href="#go-3">tuner</a>, which are packages of the same module:</p>
 <pre><code class="language-bash">go mod init program
-go get github.com/qrace-org/qrace-go@v0.2701.5
+go get github.com/qrace-org/qrace-go@v0.2701.6
 </code></pre>
 <p>Go writes qrace’s versions in its own way: <code>v0</code>, then two digits for the year and two for the release in it, then the
-fix. So qrace 2027.1.5 is <code>v0.2701.5</code> there.</p>
+fix. So qrace 2027.1.6 is <code>v0.2701.6</code> there.</p>
 <h2 id="where-a-program-finds-the-library"><a class="header" href="#where-a-program-finds-the-library">Where a program finds the library</a></h2>
 <p>A program looks for the library in the folder that the package was in when the program was built, so it runs where it
 was built with nothing to set. <code>go mod vendor</code> copies the library too.</p>
@@ -8624,7 +8664,7 @@ the system, as <code>libqrace_ffi_linux_amd64.so</code>. Those of the other pack
 <tr><td><code>CountOps()</code></td><td>A map of names and numbers</td></tr>
 <tr><td><code>Instructions()</code></td><td><a href="#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>Name</code>, <code>Params</code>, <code>Qubits</code> and <code>Clbits</code>, and for an <code>if_else</code> a <code>Condition</code>, an <code>IfBlock</code> and an <code>ElseBlock</code></td></tr>
 <tr><td><code>Draw(nil)</code>, <code>Draw(&amp;DrawOptions{Fold: 100})</code></td><td>The circuit as <a href="#drawing">text</a>. A <code>Fold</code> of -1 is none</td></tr>
-<tr><td><code>DrawSVG(&amp;SVGOptions{Fold: 20, Width: 600, Scale: 2, Theme: ThemeDark})</code></td><td>The circuit as SVG. Each option may be left out</td></tr>
+<tr><td><code>DrawSVG(&amp;SVGOptions{Fold: 20, Width: 600, Scale: 2, Theme: ThemeDark})</code></td><td>The circuit as SVG. Each option may be left out. <a href="#in-a-notebook">A notebook</a> shows a circuit so</td></tr>
 <tr><td><code>DrawLaTeX(&amp;LaTeXOptions{Fold: 20})</code></td><td>The circuit as <a href="#as-latex">LaTeX</a>, for a paper</td></tr>
 </tbody>
 </table>
@@ -13762,7 +13802,7 @@ func main() {
 }
 </code></pre>
 <h2 id="install-2"><a class="header" href="#install-2">Install</a></h2>
-<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.5
+<pre><code class="language-sh">go get github.com/qrace-org/qrace-go@v0.2701.6
 </code></pre>
 <p>It needs Go 1.24 or later and a C compiler, on Linux (x86_64 or arm64) with glibc 2.34 or later, or on macOS 13 or later
 on Apple silicon.</p>
@@ -14920,7 +14960,7 @@ scripts/build-libraries.sh   # the library and its twin
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-control:2027.1.5")
+    implementation("io.github.qrace-org:qrace-control:2027.1.6")
 }
 </code></pre>
 <p>It runs on Linux with glibc 2.34 or later (x86_64 or arm64) and on macOS (arm64). Java asks that a program allows its
@@ -16311,7 +16351,7 @@ cluster, and a chip and a wiring of the twin. Free it once none of them uses it.
 <tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
 <tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="#what-a-program-is-refused-for">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
 <tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
-<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.5</code>, which may be another than the one a program was built with.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.6</code>, which may be another than the one a program was built with.</td></tr>
 </tbody>
 </table>
 </div>
@@ -16357,7 +16397,7 @@ with its count. A number that may be left out is a pointer, null if it is.</p>
 <tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="#several-clusters">a twin of several</a>).</td></tr>
 <tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
 <tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
-<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.5</code>.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.6</code>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -18631,7 +18671,7 @@ scripts/build-library.sh   # for the system this runs on
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace-tuner:2027.1.5")
+    implementation("io.github.qrace-org:qrace-tuner:2027.1.6")
 }
 </code></pre>
 <p>Run a program with <code>--enable-native-access=ALL-UNNAMED</code>, or with <code>qrace.tuner</code> in its place where the package is a
@@ -21001,8 +21041,6 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <h2 id="2-the-languages-and-their-packages"><a class="header" href="#2-the-languages-and-their-packages">2. The languages and their packages</a></h2>
 <ul>
 <li>Linux with musl, as Alpine has.</li>
-<li>An enum in the C interface wherever a <code>uint32_t</code> takes an enum’s value or 0 for a default, as the strategy of
-<code>qrace_control_operation_loop</code> does.</li>
 </ul>
 <h2 id="3-the-sdk"><a class="header" href="#3-the-sdk">3. The SDK</a></h2>
 <ul>
@@ -21017,7 +21055,7 @@ it. How the parts work today is in the design of each: <a href="#design">SDK</a>
 <h3 id="the-sdk"><a class="header" href="#the-sdk">The SDK</a></h3>
 <ul>
 <li>A build for the browser, and a page to try circuits on.</li>
-<li>A language server for OpenQASM 3, for editors, and drawings in notebooks.</li>
+<li>A language server for OpenQASM 3, for editors.</li>
 <li>Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.</li>
 <li>Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.</li>
 </ul>
@@ -21040,7 +21078,6 @@ if IMP published its protocol. Tabor Proteus does not: it has no phase or freque
 <li><code>coupler_dc_spectroscopy</code> stores a wrong curve for a few couplers whose qubits’ peaks are off by up to two steps: about
 one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.</li>
 <li>A node that measures how far the currents of couplers reach each other’s SQUIDs.</li>
-<li>A plot of each node, outside the library.</li>
 <li>Other elements than a fixed-frequency transmon with a tunable coupler.</li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
@@ -21048,8 +21085,14 @@ one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions
 <p>All notable changes to qrace are listed here. The format follows <a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
 and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the component it is about.</p>
 <h2 id="unreleased"><a class="header" href="#unreleased">[Unreleased]</a></h2>
-<h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
+<h2 id="202716---2027-01-02"><a class="header" href="#202716---2027-01-02">[2027.1.6] - 2027-01-02</a></h2>
 <h3 id="added"><a class="header" href="#added">Added</a></h3>
+<ul>
+<li><strong>qrace-sdk</strong> in Python, R, Ruby, Go, C++ and JavaScript: a Jupyter notebook shows a circuit as SVG, that of JavaScript in Deno.
+It showed the name of the object, or the drawing as text.</li>
+</ul>
+<h2 id="202715---2027-01-01"><a class="header" href="#202715---2027-01-01">[2027.1.5] - 2027-01-01</a></h2>
+<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
 <ul>
 <li>Dart: the packages work in Flutter apps for macOS on Apple silicon. There they did not find their libraries.</li>
 </ul>
@@ -21059,7 +21102,7 @@ and versions are <code>{year}.{month}.{patch}</code>. An entry starts with the c
 four were only compiled.</li>
 </ul>
 <h2 id="202714---2027-01-01"><a class="header" href="#202714---2027-01-01">[2027.1.4] - 2027-01-01</a></h2>
-<h3 id="added-1"><a class="header" href="#added-1">Added</a></h3>
+<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
 <ul>
 <li>Go and Swift: <a href="https://github.com/qrace-org/qrace-go">qrace-go</a> and <a href="https://github.com/qrace-org/qrace-swift">qrace-swift</a> have
 a changelog, the documentation, examples and tests of their own. Each was only the code and a README.</li>
@@ -21077,7 +21120,7 @@ which made a calibration take several times as long and moved what was read.</li
 partly a port of, with their authors and licences. It left them out.</li>
 </ul>
 <h2 id="202713---2027-01-01"><a class="header" href="#202713---2027-01-01">[2027.1.3] - 2027-01-01</a></h2>
-<h3 id="added-2"><a class="header" href="#added-2">Added</a></h3>
+<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
 <ul>
 <li>R: the packages run on macOS too, on Apple silicon.</li>
 <li><strong>qrace-control</strong> sets the current of a coupler by its name, from the <code>spi_config.toml</code> that says its DAC, its ramp and
@@ -21114,7 +21157,7 @@ A session that went on from a tune stopped right then took them as calibrated.</
 <h2 id="202712---2027-01-01"><a class="header" href="#202712---2027-01-01">[2027.1.2] - 2027-01-01</a></h2>
 <p>The same code as 2027.1.1, under a new number.</p>
 <h2 id="202711---2027-01-01"><a class="header" href="#202711---2027-01-01">[2027.1.1] - 2027-01-01</a></h2>
-<h3 id="added-3"><a class="header" href="#added-3">Added</a></h3>
+<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
 <ul>
 <li><strong>qrace-control</strong> stops a run while another thread waits for it, by <code>stop_run</code> of a cluster, and by Ctrl-C in Python, Ruby and R.</li>
 <li><strong>qrace-control</strong> in C++, Java and R reads what a program declares, by <code>inspect_program</code> (<code>inspectProgram</code> in Java), as JSON.</li>
@@ -21136,7 +21179,7 @@ qubit of the name was declared.</li>
 <h2 id="202710---2027-01-01"><a class="header" href="#202710---2027-01-01">[2027.1.0] - 2027-01-01</a></h2>
 <p>The first release, 2027.1.0. Its candidates up to rc.5 had the servers <code>qrace-backend</code> and <code>qrace-cloud</code> too, which are now the
 application <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>.</p>
-<h3 id="added-4"><a class="header" href="#added-4">Added</a></h3>
+<h3 id="added-5"><a class="header" href="#added-5">Added</a></h3>
 <ul>
 <li><strong>qrace-sdk</strong> builds circuits with Qiskit’s names, reads and writes OpenQASM 3, reads OpenQASM 2, and draws circuits as
 text, SVG or LaTeX.</li>
@@ -21308,7 +21351,7 @@ the repository’s own <code>release.yml</code>, which fetches the package by it
 and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
 with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.5 is <code>v0.2701.5</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.6 is <code>v0.2701.6</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>

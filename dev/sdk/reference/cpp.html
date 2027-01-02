@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-b0d20542.js";
+            window.path_to_searchindex_js = "../../searchindex-0da4403a.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-326c95ba.js"></script>
@@ -229,6 +229,20 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 </code></pre>
 <p>The program finds the library in the unpacked folder when it runs. The program above is
 <code>bindings/cpp/examples/bell.cpp</code>.</p>
+<h3 id="in-a-notebook"><a class="header" href="#in-a-notebook">In a notebook</a></h3>
+<p>A Jupyter notebook, with a kernel for C++17, is told where the unpacked folder is before a cell has <code>#include &lt;qrace.hpp&gt;</code>. The
+library ends in <code>.dylib</code> on macOS. With xeus-cling, that is a cell of its own:</p>
+<pre><code class="language-c++">#pragma cling add_include_path("&lt;the unpacked folder&gt;/include")
+#pragma cling load("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so")
+</code></pre>
+<p>With xeus-cpp, set <code>CPLUS_INCLUDE_PATH=&lt;the unpacked folder&gt;/include</code> before Jupyter is started, and load the library:</p>
+<pre><code class="language-c++">#include &lt;CppInterOp/CppInterOp.h&gt;
+Cpp::LoadLibrary("&lt;the unpacked folder&gt;/lib/libqrace_ffi.so");
+</code></pre>
+<p>A circuit at the end of a cell is <a href="drawing.html#in-a-notebook">shown as SVG</a> by xeus-cling. In xeus-cpp, include
+<code>&lt;xcpp/xdisplay.hpp&gt;</code> and call <code>xcpp::display(circuit)</code>.</p>
+<p>On Linux on arm64, take xeus-cpp, and add <code>"-mno-outline-atomics"</code> to the <code>argv</code> in the kernel’s <code>kernel.json</code>, without which it
+finds no atomic operations. xeus-cling 0.13 of conda-forge does not start there.</p>
 <h2 id="circuits"><a class="header" href="#circuits">Circuits</a></h2>
 <p><a href="circuit.html">Circuits</a> says what each method does. In C++ they are:</p>
 <div class="table-wrapper">
@@ -255,7 +269,7 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 <tr><td><code>count_ops()</code></td><td>A <code>std::map</code> of names and numbers</td></tr>
 <tr><td><code>instructions()</code></td><td><a href="evaluation.html#instructions">What the circuit does</a>, each gate, measurement and wait: its <code>name</code>, <code>params</code>, <code>qubits</code> and <code>clbits</code>, and for an <code>if_else</code> a <code>condition</code>, an <code>if_block</code> and an <code>else_block</code></td></tr>
 <tr><td><code>draw()</code>, <code>draw({100})</code></td><td>The circuit as <a href="drawing.html">text</a>, in lines of 100 characters. -1 is one line, however long</td></tr>
-<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code></td></tr>
+<tr><td><code>draw_svg(options)</code></td><td>The circuit as SVG. <code>SvgOptions</code> has a <code>fold</code>, a <code>width</code>, a <code>scale</code> and a <code>theme</code>, <code>Theme::light</code> or <code>Theme::dark</code>. <a href="drawing.html#in-a-notebook">A notebook</a> shows a circuit so</td></tr>
 <tr><td><code>draw_latex(options)</code></td><td>The circuit as <a href="drawing.html#as-latex">LaTeX</a>, for a paper. <code>LatexOptions</code> has a <code>fold</code></td></tr>
 </tbody>
 </table>
