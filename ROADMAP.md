@@ -49,5 +49,4 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 - `coupler_dc_spectroscopy` stores a wrong curve for a few couplers whose qubits' peaks are off by up to two steps: about
   one in 1500 swept over ±3 mA, and one in 300 over ±1.5 mA. Where its junctions are unequal by 0.3, about one in 60.
 - A node that measures how far the currents of couplers reach each other's SQUIDs.
-- A plot of each node, outside the library.
 - Other elements than a fixed-frequency transmon with a tunable coupler.
