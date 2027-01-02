@@ -1,0 +1,656 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>Schedule - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-3ad0d1ad.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="schedule"><a class="header" href="#schedule">Schedule</a></h1>
+<p>A schedule says what to do on which qubit, without times, ports or amplitudes. With a
+<a href="device-configuration.html">device configuration</a> it compiles to a
+<a href="timed-schedule.html">timed schedule</a>.</p>
+<p>Write one yourself, or convert it from an <a href="openqasm.html">OpenQASM 3</a> program. It is the JSON below,
+and <code>qrace_control::schedule::Schedule</code> in Rust. It corresponds to
+<code>qblox-scheduler</code>’s <code>TimeableSchedule</code>, and its operations carry the names and arguments of
+<code>qblox-scheduler</code>’s.</p>
+<pre><code class="language-json">{
+  "name": "superpose and read out q0",
+  "repetitions": 1024,
+  "operations": [
+    {"name": "Reset", "qubits": ["q0"]},
+    {"name": "H", "qubits": ["q0"]},
+    {"name": "Rz", "theta": 90, "qubit": "q0"},
+    {"name": "X90", "qubit": "q0"},
+    {"name": "Measure", "qubits": ["q0"], "acq_label": "q0"}
+  ]
+}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name</code></td><td>Free text. Optional.</td></tr>
+<tr><td><code>repetitions</code></td><td>How many times the whole schedule is run. 1 if left out.</td></tr>
+<tr><td><code>clocks</code></td><td>The frequency, in hertz, of clocks the device configuration does not have, or has with another frequency. Optional.</td></tr>
+<tr><td><code>operations</code></td><td>The operations, in the order they are added. Each has a <code>name</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="compiling"><a class="header" href="#compiling">Compiling</a></h2>
+<pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
+</span><span class="boring">fn main() {
+</span>use qrace_control::schedule::{QuantumDevice, Schedule, compile_to_device};
+
+let schedule = Schedule::from_json(&amp;schedule_text)?;
+let device = QuantumDevice::from_json_or_yaml(&amp;device_text)?;
+let timed = compile_to_device(&amp;schedule, &amp;device)?;
+<span class="boring">}</span></code></pre>
+<p>Every language has the same call, such as <code>qrace.control.compile_to_device</code> in <a href="python.html">Python</a>,
+<code>schedule.CompileToDevice</code> in <a href="go.html">Go</a> and <code>qrace_control_compile_to_device</code> in the <a href="c-abi.html">C ABI</a>. <code>examples/run_schedule</code> in
+each language compiles a schedule of gates and runs it on a cluster when given a device configuration.</p>
+<p>A schedule or a device configuration that cannot be used fails with <code>InvalidInput</code>, and one that needs
+what is not implemented with <code>Unsupported</code>. The message names the gate, the qubit and the value. No
+number of the timed schedule is infinite: a value too large to compute with is refused.</p>
+<h2 id="placing-an-operation"><a class="header" href="#placing-an-operation">Placing an operation</a></h2>
+<p>An operation starts when the one added before it ends, and the first one at the start of the schedule.
+These fields, on any operation, place it elsewhere:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>label</code></td><td>A name other operations refer to. No two operations of a schedule have the same.</td></tr>
+<tr><td><code>ref_op</code></td><td>The label of the operation this one is placed against. The one added before it if left out.</td></tr>
+<tr><td><code>ref_pt</code></td><td>The point of that operation: <code>start</code>, <code>center</code> or <code>end</code>. <code>end</code> if left out.</td></tr>
+<tr><td><code>ref_pt_new</code></td><td>The point of this operation: <code>start</code>, <code>center</code> or <code>end</code>. <code>start</code> if left out.</td></tr>
+<tr><td><code>rel_time</code></td><td>Seconds from the one point to the other. May be negative. 0 if left out.</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-json">{"name": "X", "qubit": "q0", "label": "pi"},
+{"name": "Measure", "qubits": ["q0"], "ref_op": "pi", "ref_pt": "center", "rel_time": 100e-9}
+</code></pre>
+<p>An operation that waits for several others has <code>timing_constraints</code>: a list of more places, each
+with <code>ref_schedulable</code>, <code>ref_pt</code>, <code>ref_pt_new</code> and <code>rel_time</code>, read as <code>ref_op</code> and the fields above
+are. It starts at the latest of all its places. One without <code>ref_schedulable</code> is against the start of
+the schedule.</p>
+<pre><code class="language-json">{"name": "X", "qubit": "q0", "label": "a"},
+{"name": "X", "qubit": "q1", "label": "b", "ref_op": "a", "ref_pt": "start"},
+{"name": "CZ", "qC": "q0", "qT": "q1", "ref_op": "a", "timing_constraints": [{"ref_schedulable": "b"}]}
+</code></pre>
+<p>An operation may refer to one added after it. Operations that refer to each other in a circle are
+refused. If an operation would start before the schedule does, the whole schedule moves so that it starts
+at zero. Times are not rounded to the instrument’s grid here: the
+<a href="qblox-compiler.html">Qblox compiler</a> refuses what does not fit it.</p>
+<h2 id="gates"><a class="header" href="#gates">Gates</a></h2>
+<p>Angles are degrees.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th><code>name</code></th><th>Fields</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Rxy</code></td><td><code>theta</code>, <code>phi</code>, <code>qubit</code></td><td>A rotation by <code>theta</code> about the axis in the equator at the angle <code>phi</code> from x.</td></tr>
+<tr><td><code>Rz</code></td><td><code>theta</code>, <code>qubit</code></td><td>A rotation by <code>theta</code> about z.</td></tr>
+<tr><td><code>X</code>, <code>Y</code></td><td><code>qubit</code></td><td>A rotation by 180 degrees about x or y.</td></tr>
+<tr><td><code>X90</code>, <code>Y90</code></td><td><code>qubit</code></td><td>A rotation by 90 degrees about x or y.</td></tr>
+<tr><td><code>Z</code>, <code>Z90</code>, <code>S</code>, <code>SDagger</code>, <code>T</code>, <code>TDagger</code></td><td><code>qubit</code></td><td>A rotation about z by 180, 90, 90, -90, 45 and -45 degrees.</td></tr>
+<tr><td><code>H</code></td><td><code>qubits</code></td><td>A Hadamard on each qubit.</td></tr>
+<tr><td><code>Reset</code></td><td><code>qubits</code></td><td>Waits for each qubit to relax.</td></tr>
+<tr><td><code>Measure</code></td><td><code>qubits</code>, [<code>acq_label</code>], [<code>acq_protocol</code>], [<code>average_segment_repetitions</code>], [<code>feedback_trigger_label</code>]</td><td>Reads each qubit out.</td></tr>
+<tr><td><code>ConditionalReset</code></td><td><code>qubit</code>, [<code>acq_label</code>], [<code>average_segment_repetitions</code>]</td><td>Reads the qubit out and puts it in its ground state: an <code>X</code> <a href="#conditional-playback">if it came to 1</a>.</td></tr>
+<tr><td><code>CZ</code></td><td><code>qC</code>, <code>qT</code></td><td>A controlled Z on the control <code>qC</code> and the target <code>qT</code>, which have an <a href="device-configuration.html#edges">edge</a>.</td></tr>
+<tr><td><code>CNOT</code></td><td><code>qC</code>, <code>qT</code></td><td>A controlled X: <code>H</code> on <code>qT</code>, <code>CZ</code>, <code>H</code> on <code>qT</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>H</code>, <code>Reset</code> and <code>Measure</code> take a list and act on all its qubits at the same time. Two gates added one
+after the other run one after the other, also when they are on different qubits.</p>
+<p><code>theta</code> of <code>Rxy</code> is brought into ]-180, 180] and <code>phi</code> into [0, 360[, and both are then rounded to
+eight decimals, as <code>qblox-scheduler</code> does: an angle within 5e-9 of the open end becomes that end.
+<code>theta</code> of <code>Rz</code> is brought into ]-180, 180] and not rounded.</p>
+<h3 id="measure"><a class="header" href="#measure">Measure</a></h3>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>acq_label</code></td><td>The label the result is returned under: text, or a whole number, which is read as text. The device configuration’s <code>measure.acq_label</code> if left out.</td></tr>
+<tr><td><code>acq_protocol</code></td><td><code>IQIntegration</code> if left out. Also <code>SSBIntegrationComplex</code>, which is the same; <code>NumericalSeparatedWeightedIntegration</code>, which integrates against the device configuration’s weights; <code>ThresholdedIQIntegration</code>; and <code>Trace</code>.</td></tr>
+<tr><td><code>average_segment_repetitions</code></td><td>Whether the repetitions of the schedule are averaged into one value. <code>true</code> if left out; if <code>false</code>, every repetition is kept.</td></tr>
+<tr><td><code>feedback_trigger_label</code></td><td>The name the result is sent under, for a <a href="#conditional-playback"><code>ConditionalOperation</code></a> to play on. With <code>ThresholdedIQIntegration</code> only.</td></tr>
+</tbody>
+</table>
+</div>
+<p>Several <code>Measure</code> under one label give one value each, in order of time.</p>
+<h3 id="values-of-one-gate"><a class="header" href="#values-of-one-gate">Values of one gate</a></h3>
+<p><code>device_overrides</code> on a gate replaces values of the device configuration for that gate alone:</p>
+<pre><code class="language-json">{"name": "X", "qubit": "q0", "device_overrides": {"amp180": 0.3, "duration": 40e-9}}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Gates</th><th>Values</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Rxy</code></td><td><code>amp180</code>, <code>beta</code>, <code>duration</code>, <code>port</code>, <code>clock</code></td></tr>
+<tr><td><code>X</code>, <code>Y</code>, <code>X90</code>, <code>Y90</code>, <code>H</code></td><td>those, and <code>theta</code>, <code>phi</code></td></tr>
+<tr><td><code>Rz</code></td><td><code>clock</code></td></tr>
+<tr><td><code>Z</code>, <code>Z90</code>, <code>S</code>, <code>SDagger</code>, <code>T</code>, <code>TDagger</code></td><td><code>clock</code>, <code>theta</code></td></tr>
+<tr><td><code>Reset</code></td><td><code>duration</code></td></tr>
+<tr><td><code>Measure</code></td><td><code>pulse_amp</code>, <code>pulse_duration</code>, <code>acq_delay</code>, <code>acq_duration</code>, <code>acq_rotation</code>, <code>acq_threshold</code>, <code>reset_clock_phase</code>, <code>port</code>, <code>clock</code></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>acq_duration</code> replaces the device configuration’s <code>measure.integration_time</code>. <code>theta</code> and <code>phi</code>
+replace the angle a named gate stands for: <code>SDagger</code> with a <code>theta</code> of 30 is a rotation about z by 30
+degrees.</p>
+<h2 id="pulse-level-operations"><a class="header" href="#pulse-level-operations">Pulse-level operations</a></h2>
+<p>Any operation of a <a href="timed-schedule.html#operations">timed schedule</a> may stand next to gates, without
+its <code>time</code>:</p>
+<pre><code class="language-json">{"name": "SquarePulse", "amplitude": 0.2, "duration": 100e-9, "port": "q0:fl"}
+</code></pre>
+<p>Its clock has a frequency in the schedule’s <code>clocks</code> or in the device configuration. A pulse with no
+<code>clock</code> is on <code>cl0.baseband</code>, which has no frequency.</p>
+<p>A schedule has one operation more, which qblox-scheduler does not have:</p>
+<pre><code class="language-json">{"name": "SetClockPhase", "phase": 90, "clock": "q0.01"}
+</code></pre>
+<p>It sets the phase of a clock, in degrees, whatever the clock was shifted by before. Compiling for a
+device makes it the <code>ShiftClockPhase</code> from the phase the clock has by then: the sum of the shifts
+before it, those of gates too, since the schedule started or the phase was last reset. One that sets
+the phase the clock already has is left out. <code>set_phase</code> of a calibration is converted to it.</p>
+<h2 id="what-is-worked-out-when-compiling"><a class="header" href="#what-is-worked-out-when-compiling">What is worked out when compiling</a></h2>
+<p>These are extensions of qrace-control, for what is known only once the gates have their pulses. Converting
+an OpenQASM program makes them for a <a href="openqasm.html#stretches">stretch outside a box</a> and for some
+<a href="openqasm.html#get_phase"><code>get_phase</code></a>, and they can be written by hand. A timed schedule has none.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Operation</th><th>Fields</th><th>What it is</th></tr>
+</thead>
+<tbody>
+<tr><td><code>StretchDelay</code></td><td><code>duration</code>, [<code>stretches</code>]</td><td>A wait of <code>duration</code> seconds and of each stretch in <code>stretches</code>, by name, times its factor.</td></tr>
+<tr><td><code>Synchronize</code></td><td></td><td>A point where lines meet. It lasts no time and plays nothing.</td></tr>
+<tr><td><code>ReadClockPhase</code></td><td><code>clock</code>, <code>reading</code></td><td>Keeps the phase the clock has by then, from 0 to 360 degrees, under the name <code>reading</code>.</td></tr>
+<tr><td><code>ShiftClockPhaseByReadings</code></td><td><code>clock</code>, <code>readings</code>, [<code>phase_shift</code>]</td><td>Shifts the phase by <code>phase_shift</code> degrees and by each reading in <code>readings</code>, by name, times its factor.</td></tr>
+<tr><td><code>SetClockPhaseByReadings</code></td><td><code>clock</code>, <code>readings</code>, [<code>phase</code>]</td><td>The same, as a <code>SetClockPhase</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Stretches.</strong> A line is what is placed one after another between two <code>Synchronize</code>, or between one and
+the start or the end of its schedule. It starts as soon as what is before it allows, and ends at the next
+<code>Synchronize</code>, which is as soon as every line into it allows with nothing waited for a stretch. Every line
+with a <code>StretchDelay</code> in it ends exactly there, one with no <code>stretches</code> too. A stretch has one value in
+the whole schedule; those the lines leave open are equal where they are in one line. Lengths that do not
+fit, or a negative stretch or delay, are <code>InvalidInput</code>; a stretch that is not determined, and delays with
+a stretch side by side between two <code>Synchronize</code>, are <code>Unsupported</code>.</p>
+<pre><code class="language-json">{"operations": [
+  {"name": "X", "qubit": "q0"},
+  {"name": "Synchronize", "label": "start"},
+  {"name": "X", "qubit": "q0", "ref_op": "start"},
+  {"name": "X", "qubit": "q0", "label": "last"},
+  {"name": "StretchDelay", "duration": 0, "stretches": {"a": 1}, "ref_op": "start"},
+  {"name": "X", "qubit": "q1"},
+  {"name": "Synchronize", "timing_constraints": [{"ref_schedulable": "last"}]}
+]}
+</code></pre>
+<p><strong>Phases.</strong> A reading is taken, and used, in the order of time, and at the same time in the order the
+operations are written. A reading is used after it is taken: one that is not there is <code>InvalidInput</code>, as
+is one of a clock whose phase a <code>ConditionalOperation</code> shifted. In a <code>ConditionalOperation</code>, and in a loop
+the instrument runs, these are <code>Unsupported</code>.</p>
+<h2 id="a-schedule-inside-a-schedule"><a class="header" href="#a-schedule-inside-a-schedule">A schedule inside a schedule</a></h2>
+<pre><code class="language-json">{"name": "Schedule", "schedule": {"name": "echo", "operations": [
+  {"name": "X90", "qubit": "q0"},
+  {"name": "X", "qubit": "q0", "rel_time": 1e-6},
+  {"name": "X90", "qubit": "q0", "rel_time": 1e-6}
+]}, "label": "echo"}
+</code></pre>
+<p>The inner schedule is placed as one operation, as long as its operations take together. Labels are its
+own.</p>
+<p>An inner schedule may be given a <code>duration</code>, in seconds: it is then that long, and it is
+<code>InvalidInput</code> if its operations take longer. qblox-scheduler has no such field. On the outermost
+schedule a <code>duration</code> is checked the same way, and nothing waits for the rest of it. A
+<a href="openqasm.html#boxes-and-gates-of-a-given-length"><code>box</code> with a duration</a> is converted to one.</p>
+<pre><code class="language-json">{"name": "Schedule", "schedule": {"name": "padded", "duration": 100e-9, "operations": [
+  {"name": "X", "qubit": "q0"}
+]}}
+</code></pre>
+<p>JSON is read to 128 levels, which is some forty schedules inside each other.</p>
+<h2 id="loops"><a class="header" href="#loops">Loops</a></h2>
+<p>A <code>LoopOperation</code> is its <code>body</code>, any operation, done <code>repetitions</code> times, one pass after the other:</p>
+<pre><code class="language-json">{"name": "LoopOperation", "repetitions": 8, "body": {"name": "Schedule", "schedule": {"operations": [
+  {"name": "X", "qubit": "q0"},
+  {"name": "IdlePulse", "duration": 200e-9}
+]}}, "label": "train"}
+</code></pre>
+<ul>
+<li>It is placed as one operation, as long as all its passes take together.</li>
+<li>An inner schedule with <code>repetitions</code> is a loop of that schedule. Each pass lasts the <code>duration</code>
+the schedule is given, if it is given one. The <code>repetitions</code> of the outermost schedule are how
+many times the cluster runs it, and are not written out.</li>
+<li>A loop is written out in the timed schedule, pass after pass, unless it has the <code>strategy</code>
+<code>realtime</code>. So a measurement in a loop of three passes is three acquisitions under its label, and
+the results have three values for each repetition, in order.</li>
+<li>A timed schedule is at most 1,000,000 operations: a schedule that is more with its loops written
+out is <code>InvalidInput</code>. Each sequencer holds far fewer
+<a href="qblox-compiler.html#limits">instructions</a>.</li>
+<li><code>repetitions</code> of 0 is <code>InvalidInput</code>.</li>
+</ul>
+<h3 id="a-loop-the-instrument-runs"><a class="header" href="#a-loop-the-instrument-runs">A loop the instrument runs</a></h3>
+<p>With <code>"strategy": "realtime"</code> a loop is one
+<a href="timed-schedule.html#loops"><code>LoopOperation</code> of the timed schedule</a>, which holds its first pass,
+and the sequencers of the cluster run it as a loop of their programs: a loop of a thousand passes
+is as long a program as one of two.</p>
+<pre><code class="language-json">{"name": "LoopOperation", "repetitions": 1000, "strategy": "realtime", "body": {"name": "X", "qubit": "q0"}}
+</code></pre>
+<ul>
+<li>The times and the results are those of the loop written out: every pass of a measurement has a
+value of its own.</li>
+<li>A <a href="timed-schedule.html#parameters-that-step"><code>SteppedOperation</code></a> in its body steps an amplitude,
+a frequency, a phase or a delay from pass to pass.</li>
+<li><code>"strategy": "unrolled"</code> is the loop written out, as is no strategy.</li>
+<li>A loop of one pass is written out. One in a loop that is written out is a loop in each pass of
+that one.</li>
+<li>Such a loop in a <code>ConditionalOperation</code>, and a <code>SetClockPhase</code> in one, are <code>Unsupported</code>. A
+pass that takes no time is <code>InvalidInput</code>.</li>
+<li>A <code>ConditionalOperation</code> in such a loop plays on a measurement of the same pass: the Qblox
+compiler refuses one on a measurement outside the loop.</li>
+<li>The Qblox compiler has <a href="qblox-compiler.html#loops">limits of its own</a> on what is in one.</li>
+</ul>
+<h2 id="conditional-playback"><a class="header" href="#conditional-playback">Conditional playback</a></h2>
+<p>A <code>ConditionalOperation</code> is its <code>body</code>, any operation, played only if the last measurement with its
+<code>feedback_trigger_label</code> came to 1. If it came to 0, nothing is played for as long.</p>
+<p>It may play on more results, and on something else that they make:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>other_feedback_trigger_labels</code></td><td>More labels to play on, each once. None by default.</td></tr>
+<tr><td><code>feedback_trigger_operator</code></td><td><code>or</code> by default: any of the results is 1. <code>nor</code>: none is. <code>and</code>: all are. <code>nand</code>: not all are. <code>xor</code>: the two differ. <code>xnor</code>: the two are the same.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>xor</code> and <code>xnor</code> are on two labels. Neither field is in <code>qblox-scheduler</code>, which plays on one result
+that is 1.</p>
+<pre><code class="language-json">{"name": "Measure", "qubits": ["q0"], "acq_protocol": "ThresholdedIQIntegration",
+ "feedback_trigger_label": "q0"},
+{"name": "ConditionalOperation", "feedback_trigger_label": "q0", "rel_time": 364e-9,
+ "body": {"name": "X", "qubit": "q0"}}
+</code></pre>
+<ul>
+<li>It lasts 4 ns longer than its body: the sequencer needs them to end the condition. The constant
+is <code>HARDWARE_BUFFER_TIME</code>.</li>
+<li>A cluster takes 364 ns from the end of an acquisition to send its result to every module, so
+place a conditional that long after its measurement, as the <code>rel_time</code> above does. The constant
+is <code>TRIGGER_DELAY</code>. Nothing checks it: a conditional that starts sooner plays on no result.</li>
+<li><code>ConditionalReset</code> is the two operations above, with the <code>acq_label</code> it is given. The label it
+sends its result under is the name of the qubit.</li>
+<li>A <code>ShiftClockPhase</code> in a body, and so an <code>Rz</code>, shifts the phase only if the body is played. After
+such a conditional the phase of that clock is not known, so a <code>SetClockPhase</code> of it is
+<code>InvalidInput</code> until a <code>ResetClockPhase</code>. A <code>SetClockPhase</code> in a body is <code>Unsupported</code>.</li>
+<li>A conditional in a conditional is <code>Unsupported</code>. <a href="openqasm.html#an-if-on-what-is-measured">A program</a>
+with an <code>if</code> in another is converted to conditionals one after another.</li>
+<li><a href="qblox-compiler.html#conditional-playback">What a cluster can play on a result</a> has limits of its
+own.</li>
+</ul>
+<h2 id="as-late-as-possible"><a class="header" href="#as-late-as-possible">As late as possible</a></h2>
+<p>With <code>scheduling_strategy: alap</code> in the <a href="device-configuration.html">device configuration</a>, each
+operation goes as late as what is placed after it allows. A schedule is read one of two ways, each
+schedule inside it on its own.</p>
+<h3 id="in-order"><a class="header" href="#in-order">In order</a></h3>
+<p>A schedule in which an operation is placed against one before it, by <code>ref_op</code> or
+<code>timing_constraints</code>, is in order, as <a href="openqasm.html#what-is-done-when">a converted program</a> is.
+Each placement then says what an operation follows, and by at least its <code>rel_time</code>. The schedule is
+timed as soon as possible, and each operation is then moved as late as those placed after it allow.
+One that nothing is placed after ends with the schedule, which is as long as it is as soon as
+possible.</p>
+<p>So a gate ends where the next on any of its qubits starts, and each qubit’s last gate ends with the
+circuit, as in qiskit’s ALAP scheduling:</p>
+<pre><code class="language-qasm">rx(pi) $2;
+reset $0;
+c[0] = measure $0;
+c[2] = measure $2;
+</code></pre>
+<p>The <code>rx</code> is done right before the measurement of qubit 2, which ends with that of qubit 0, and not at
+the start, beside the 200 µs reset in which it would decay.</p>
+<ul>
+<li>A placement that names its own point, <code>ref_pt_new</code>, is kept: the two operations stay where they
+are against each other as soon as possible, and move as one. One against the start of the
+schedule then does not move.</li>
+<li>A placement against the start of the first operation, which starts the schedule, is one against
+the start of the schedule. It does not hold the first operation back.</li>
+<li>A gap that a <code>rel_time</code> asks for is a gap of at least that much. A <code>delay</code>, which is an operation,
+keeps its length.</li>
+<li>What a gate is made of, and a loop, is placed as it always is.</li>
+</ul>
+<h3 id="against-the-next"><a class="header" href="#against-the-next">Against the next</a></h3>
+<p>Otherwise operations are placed as qblox-scheduler places them: an operation ends when the one added
+after it starts, and the last one at the end of the schedule. What is left out of a place then means
+the other end:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Field</th><th>If left out</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ref_op</code></td><td>The operation added after this one.</td></tr>
+<tr><td><code>ref_pt</code></td><td><code>start</code>.</td></tr>
+<tr><td><code>ref_pt_new</code></td><td><code>end</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>rel_time</code> is still from the point of the other operation to the point of this one, so a gap before
+the next operation is a negative <code>rel_time</code>:</p>
+<pre><code class="language-json">{"name": "X", "qubit": "q0", "rel_time": -20e-9},
+{"name": "Measure", "qubits": ["q0"]}
+</code></pre>
+<ul>
+<li>Operations that follow one another without a gap are where they are as soon as possible. The two
+strategies differ where a schedule has operations on several qubits, or a given <code>duration</code>: its
+operations then end with it.</li>
+<li>An operation is placed in one place: <code>timing_constraints</code> is <code>Unsupported</code>.</li>
+<li>A schedule that places an operation against one before it and another against one after it is
+<code>Unsupported</code>: which of the two an operation with no <code>ref_op</code> is placed against cannot be told.</li>
+<li>What a gate is made of, such as the pulse and the acquisition of a <code>Measure</code>, is placed as it
+always is.</li>
+</ul>
+<h2 id="what-a-converted-program-adds"><a class="header" href="#what-a-converted-program-adds">What a converted program adds</a></h2>
+<p>A schedule that is converted from an OpenQASM program also says what came from where in it. The compiler does not need it.</p>
+<h3 id="acquisitions-of-a-program"><a class="header" href="#acquisitions-of-a-program">Acquisitions of a program</a></h3>
+<p>A schedule converted for a device whose <a href="device-configuration.html#program-rules"><code>program_rules</code></a>
+number the acquisitions has <code>acquisitions</code>: for each, its <code>label</code> and the <code>bit</code> of the program it is
+for, or null.</p>
+<h3 id="calibrations-of-a-program"><a class="header" href="#calibrations-of-a-program">Calibrations of a program</a></h3>
+<p>A schedule converted for a device with <code>program_rules</code> also has <code>calibration_blocks</code>: for each
+<code>cal</code>, and each use of a <code>defcal</code>, in the order of the program, the <code>gate</code> and <code>qubits</code> of the
+<code>defcal</code>, the <code>duration</code> its longest frame takes and the <code>frames</code> it names, those that it only waits on
+among them. Each frame plays, waits (<code>delay</code>) and
+captures one thing after the other, and a <code>barrier</code> makes the frames it names, or all, meet. The
+times are as the program writes them, before any grid, and a change of phase or frequency takes
+none. A loop that the instrument runs has its calibrations once; under numbered acquisitions every
+loop is written out, and has them pass by pass. In Python, <code>Schedule.calibration_blocks</code>.</p>
+<h3 id="bits-of-a-program-that-are-assigned"><a class="header" href="#bits-of-a-program-that-are-assigned">Bits of a program that are assigned</a></h3>
+<p>A converted schedule also says which bits the program gives a value other than by measuring into
+them, as its operations and acquisitions do not: <code>assigned_bits</code>, those assigned to (<code>c = 1;</code>,
+<code>c ^= 1;</code>, <code>c = d;</code>, and what a subroutine returns that it did not measure), and
+<code>initialized_bits</code>, those declared with such a value (<code>bit c = 1;</code>). Each is a bit’s label, <code>c</code>
+or <code>c[1]</code>, with aliases resolved, listed once, in the order first given. A statement that is not
+converted, as one after <code>end</code> or in a branch a constant leaves out, gives none. In Python,
+<code>Schedule.assigned_bits</code> and <code>Schedule.initialized_bits</code>.</p>
+<h2 id="differences-from-qblox-scheduler"><a class="header" href="#differences-from-qblox-scheduler">Differences from qblox-scheduler</a></h2>
+<p>Timed schedules equal those of <code>qblox-scheduler</code> 1.1.1 to the last bit, except that:</p>
+<ul>
+<li><code>T</code> is a rotation by 45 degrees. <code>qblox-scheduler</code> 1.1.1 compiles it as <code>Z</code>.</li>
+<li>A <code>device_overrides</code> value the gate does not have is refused. <code>qblox-scheduler</code> ignores it.</li>
+<li><code>Measure</code> has no <code>coords</code>, and its <code>device_overrides</code> cannot give weights. A
+<code>feedback_trigger_label</code> with a protocol other than <code>ThresholdedIQIntegration</code> is refused;
+<code>qblox-scheduler</code> ignores it.</li>
+<li>The protocols <code>IQIntegrationMixed</code>, <code>ThresholdedIQIntegrationMixed</code> and <code>LongTimeTrace</code> of a
+<code>Measure</code> are <code>Unsupported</code>. As in <code>qblox-scheduler</code>, a <code>Measure</code> is not done with a protocol that
+counts triggers or records their times: those are
+<a href="timed-schedule.html#operations">operations of their own</a>.</li>
+<li><code>DualThresholdedTriggerCount</code> is not implemented.</li>
+<li><code>CNOT</code> is compiled, as <code>H</code>, <code>CZ</code>, <code>H</code>. The edge of <code>qblox-scheduler</code> has no <code>CNOT</code> and refuses it.</li>
+<li>The first place of an operation is <code>ref_op</code> and the fields beside it; <code>qblox-scheduler</code> keeps all in
+<code>timing_constraints</code>.</li>
+<li>A qubit named twice in one gate is refused.</li>
+<li>As late as possible, a schedule <a href="#in-order">in order</a>, which places an operation against one before
+it, is compiled. <code>qblox-scheduler</code> 1.1.1 refuses it, as a circular reference, or for its
+<code>timing_constraints</code>.</li>
+<li>As late as possible, operations on more than one port are compiled: gates on two qubits, or a
+gate and a <code>Measure</code> of one. <code>qblox-scheduler</code> 1.1.1 refuses them there, as a circular reference,
+so those times have no reference to compare with. It compiles a <code>Measure</code> on its own, with the
+acquisition at the end of the pulse; here the acquisition is where it always is.</li>
+<li>A loop has no <code>domain</code>, and one with no <code>strategy</code> is written out: in <code>qblox-scheduler</code> the
+instrument runs it unless it is said to be <code>unrolled</code>. An inner schedule with <code>repetitions</code> is a
+loop; in <code>qblox-scheduler</code> 1.1.1 it is played once and lasts as long as all of them.</li>
+<li>Every pass of an acquisition in a loop that the instrument runs has a value of its own, as in
+one that is written out. <code>qblox-scheduler</code> 1.1.1 averages the passes into one.</li>
+<li>A <code>ConditionalOperation</code> has no <code>hardware_buffer_time</code>: it is always 4 ns. One in another is
+refused here; in <code>qblox-scheduler</code> it is its Qblox compiler that refuses it.</li>
+<li>A <code>ConditionalOperation</code> has <code>other_feedback_trigger_labels</code> and a <code>feedback_trigger_operator</code>,
+which <code>qblox-scheduler</code> does not.</li>
+<li>A <code>SetClockPhase</code> in a conditional, and one after a conditional that shifts the phase of its
+clock, are refused. <code>qblox-scheduler</code> has no <code>SetClockPhase</code>.</li>
+</ul>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/errors.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/device-configuration.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/errors.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/device-configuration.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

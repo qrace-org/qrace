@@ -1,0 +1,90 @@
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 640" width="760" height="640" role="img" aria-label="A program uses the SDK, which sends circuits to a runner, through a cloud or with a key of its own. The runner uses the tuner and the control library, which drives the instruments of the chip or their twin.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="640" rx="12"/>
+<rect class="box group" x="16" y="16" width="728" height="112" rx="12"/>
+<text class="name left" x="30" y="38">Your computer</text>
+<rect class="box plain" x="36" y="52" width="190" height="60" rx="8"/>
+<text class="name" x="131" y="78">Your program</text>
+<text class="soft" x="131" y="96">in one of ten languages</text>
+<rect class="box sdk" x="286" y="52" width="220" height="60" rx="8"/>
+<text class="name" x="396" y="78">qrace-sdk</text>
+<text class="soft" x="396" y="96">builds, draws, simulates, fits</text>
+<rect class="box sdk" x="566" y="52" width="160" height="60" rx="8"/>
+<text class="name" x="646" y="78">qrace</text>
+<text class="soft" x="646" y="96">the command</text>
+<path class="line" d="M226 82 L286 82"/>
+<path class="tip" d="M286 82 L277 86.5 L277 77.5Z"/>
+<path class="line" d="M566 82 L506 82"/>
+<path class="tip" d="M506 82 L515 77.5 L515 86.5Z"/>
+<rect class="box cloud" x="36" y="200" width="230" height="60" rx="8"/>
+<text class="name" x="151" y="226">qrace-cloud</text>
+<text class="soft" x="151" y="244">people, projects, results</text>
+<rect class="box group" x="16" y="326" width="728" height="178" rx="12"/>
+<text class="name left" x="30" y="348">Beside the instruments</text>
+<rect class="box backend" x="286" y="350" width="220" height="52" rx="8"/>
+<text class="name" x="396" y="372">qrace-runner</text>
+<text class="soft" x="396" y="390">queue, bookings, results</text>
+<rect class="box tuner" x="60" y="430" width="220" height="56" rx="8"/>
+<text class="name" x="170" y="454">qrace-tuner</text>
+<text class="soft" x="170" y="472">calibrates the chip</text>
+<rect class="box control" x="420" y="430" width="270" height="56" rx="8"/>
+<text class="name" x="555" y="454">qrace-control</text>
+<text class="soft" x="555" y="472">compiles to pulses and plays them</text>
+<path class="line" d="M330 112 L330 230 L266 230"/>
+<path class="tip" d="M266 230 L275 225.5 L275 234.5Z"/>
+<path class="tip" d="M330 112 L334.5 121 L325.5 121Z"/>
+<text class="soft halo" x="330" y="157">circuits, counts,</text>
+<text class="soft halo" x="330" y="175">with a token</text>
+<path class="line" d="M208 260 L208 388 L286 388"/>
+<path class="tip" d="M286 388 L277 392.5 L277 383.5Z"/>
+<text class="soft halo" x="206" y="298">jobs</text>
+<path class="line" d="M286 364 L254 364 L254 260"/>
+<path class="tip" d="M254 260 L258.5 269 L249.5 269Z"/>
+<text class="soft halo" x="254" y="298">results</text>
+<path class="line" d="M430 112 L430 350"/>
+<path class="tip" d="M430 350 L425.5 341 L434.5 341Z"/>
+<text class="soft halo" x="430" y="226">circuits, as</text>
+<text class="soft halo" x="430" y="244">OpenQASM 3,</text>
+<text class="soft halo" x="430" y="262">with a key</text>
+<path class="line" d="M490 350 L490 112"/>
+<path class="tip" d="M490 112 L494.5 121 L485.5 121Z"/>
+<text class="soft halo" x="490" y="176">counts</text>
+<path class="line" d="M330 402 L330 416 L170 416 L170 430"/>
+<path class="tip" d="M170 430 L165.5 421 L174.5 421Z"/>
+<path class="line" d="M462 402 L462 416 L555 416 L555 430"/>
+<path class="tip" d="M555 430 L550.5 421 L559.5 421Z"/>
+<path class="line" d="M280 458 L420 458"/>
+<path class="tip" d="M420 458 L411 462.5 L411 453.5Z"/>
+<text class="soft halo on-group" x="350" y="462">programs</text>
+<rect class="box other" x="60" y="564" width="180" height="56" rx="8"/>
+<text class="name" x="150" y="588">Qblox cluster</text>
+<text class="soft" x="150" y="606">microwaves and readout</text>
+<rect class="box other" x="260" y="564" width="180" height="56" rx="8"/>
+<text class="name" x="350" y="588">Qblox SPI rack</text>
+<text class="soft" x="350" y="606">currents of the couplers</text>
+<rect class="box control" x="520" y="564" width="200" height="56" rx="8"/>
+<text class="name" x="620" y="588">or qrace-twin</text>
+<text class="soft" x="620" y="606">instruments and chip</text>
+<path class="line" d="M470 486 L470 534 L150 534 L150 564"/>
+<path class="tip" d="M150 564 L145.5 555 L154.5 555Z"/>
+<path class="line" d="M470 486 L470 534 L350 534 L350 564"/>
+<path class="tip" d="M350 564 L345.5 555 L354.5 555Z"/>
+<path class="line" d="M620 486 L620 564"/>
+<path class="tip" d="M620 564 L615.5 555 L624.5 555Z"/>
+</svg>

@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -294,6 +294,7 @@ none.</li>
 <tr><td><code>QraceTunerDeviceConfig</code></td><td>TOML, JSON</td><td>tergite-tuner’s <code>device_config.toml</code>.</td></tr>
 <tr><td><code>QraceTunerNodeConfig</code></td><td>TOML, JSON</td><td>Its <code>node_config.toml</code>.</td></tr>
 <tr><td><code>QraceTunerSpiConfig</code></td><td>TOML, JSON</td><td>Its <code>spi_config.toml</code>: the DAC biasing each coupler, its ramp and its limit.</td></tr>
+<tr><td><code>QraceTunerLimits</code></td><td>TOML, JSON</td><td><a href="session.html#limits">How far a session may go</a>.</td></tr>
 <tr><td><code>QraceTunerHardwareConfig</code></td><td>JSON, YAML</td><td>qblox-scheduler’s hardware configuration, as qrace-control reads it.</td></tr>
 <tr><td><code>QraceTunerDeviceState</code></td><td>JSON, TOML</td><td>The device state, as tergite-tuner’s <code>results.json</code>.</td></tr>
 </tbody>
@@ -324,6 +325,7 @@ device file, and the two configurations. Each of these says one thing more, its 
 <tr><td><code>set_output(config, output)</code></td><td>The run’s folder. Nothing is written without one.</td></tr>
 <tr><td><code>set_timeout(config, timeout_ms)</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: from 1, and 60,000 if this is not called.</td></tr>
 <tr><td><code>add_dependency(config, node, nodes, node_count)</code></td><td>The nodes that a node runs after, in place of its own.</td></tr>
+<tr><td><code>set_limits(config, limits)</code></td><td>How far the session may go. Nothing is held back without them.</td></tr>
 </tbody>
 </table>
 </div>

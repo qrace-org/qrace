@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-3ad0d1ad.js"></script>
@@ -188,7 +188,7 @@ Qblox cluster, or on its <a href="https://github.com/qrace-org/qrace/blob/main/q
 which simulates the chip and the instruments on this computer. Four steps take a circuit there and back.</p>
 <p>You need the package of qrace-control beside that of qrace: see <a href="../installing.html">Installing</a>. In Rust it
 is the feature <code>control</code> of the crate <code>qrace</code>. <code>circuit</code> is the circuit to run, and <code>device_config</code> and <code>hardware_config</code>
-are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/v2027.1.8/qrace-sdk/examples/twin/README.md">the example chip</a>.
+are the texts of two files, such as <code>device.json</code> and <code>hardware.json</code> of <a href="https://github.com/qrace-org/qrace/blob/v2027.1.9/qrace-sdk/examples/twin/README.md">the example chip</a>.
 <code>shots</code> is how many times to run it, <code>address</code> is that of the cluster, and <code>timeout</code> the longest to wait for it:</p>
 <pre class="playground"><code class="language-rust"><span class="boring">#![allow(unused)]
 </span><span class="boring">fn main() {
@@ -690,7 +690,7 @@ func run(
 }
 </code></pre>
 <p>The counts have the keys that <a href="reference/simulator.html#counts">a simulation</a> has, so the two are compared as they are.</p>
-<p><a href="https://github.com/qrace-org/qrace/blob/v2027.1.8/qrace-sdk/examples/twin/README.md">The example chip</a> has two qubits, with its wiring, its device configuration and its hardware
+<p><a href="https://github.com/qrace-org/qrace/blob/v2027.1.9/qrace-sdk/examples/twin/README.md">The example chip</a> has two qubits, with its wiring, its device configuration and its hardware
 configuration. On its twin, a Bell pair of 500 shots gives <code>00</code> and <code>11</code>, but for a few shots, in about a second.</p>
 <ul>
 <li><strong>Qubits are reset first.</strong> A cluster repeats a program without resetting anything. <code>transpile</code> starts a circuit

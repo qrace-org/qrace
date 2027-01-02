@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -210,7 +210,7 @@ for run in try await session.tune("rabi_oscillations") {
 }
 print(try await session.getDeviceFile())  // the calibrated gates, for qrace-control
 </code></pre>
-<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.8/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. The twin is that of qrace-control’s package, whose types are
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.9/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. The twin is that of qrace-control’s package, whose types are
 imported one by one, as both packages have a <code>DeviceConfig</code> and a <code>HardwareConfig</code>. With real instruments, leave the twin
 out and give the session the address of each cluster: <code>["cluster0": "192.168.0.2"]</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
@@ -219,7 +219,7 @@ out and give the session the address of each cluster: <code>["cluster0": "192.16
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session(qubits:deviceConfig:hardwareConfig:clusters:...)</code> connects to each cluster, by its name in the hardware
 configuration. <code>close()</code> closes the connections, and so does letting go of the session.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> are each made with
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> are each made with
 <code>init(contentsOfFile:)</code>, read by the end of the file’s name, or <code>init(json:)</code>, and have <code>toJSON()</code>. The hardware
 configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOML, with <code>init(toml:)</code>.</p>
 <p>The other arguments may each be left out:</p>
@@ -235,6 +235,7 @@ configuration also reads YAML, with <code>init(yaml:)</code>, and the others TOM
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a <code>Duration</code>, of 60 seconds if left out.</td></tr>
 <tr><td><code>dependencies</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="session.html#limits">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>
@@ -266,7 +267,7 @@ varying fastest; <code>shape</code> is the length of each axis. Its <code>attrib
 text of a JSON object.</p>
 <h2 id="without-an-instrument"><a class="header" href="#without-an-instrument">Without an instrument</a></h2>
 <p><code>Dataset(contentsOfFolder:)</code> reads a dataset that a session with an <code>output</code> recorded, and <code>analyse(_:folder:element:)</code>
-finds in it what the node would. This reads <a href="https://github.com/qrace-org/qrace/tree/v2027.1.8/qrace-tuner/crates/tuner/tests/data/resonator_spectroscopy">one that was recorded</a>
+finds in it what the node would. This reads <a href="https://github.com/qrace-org/qrace/tree/v2027.1.9/qrace-tuner/crates/tuner/tests/data/resonator_spectroscopy">one that was recorded</a>
 on a chip, run from <code>two_transmons</code>:</p>
 <pre><code class="language-swift">import QraceTuner
 

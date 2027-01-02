@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -300,6 +300,8 @@ is <code>Unsupported</code>.</li>
 <code>xor</code> or <code>xnor</code> on other than two labels, are <code>InvalidInput</code>.</li>
 <li>In a <a href="schedule.html#conditional-playback">schedule</a>, which has no times, it has a <code>body</code> instead.</li>
 </ul>
+<p>In Rust, <code>qblox::get_pulse_samples</code> gives the samples that a pulse plays, one each nanosecond: for its largest amplitude, or
+its energy.</p>
 <h3 id="loops"><a class="header" href="#loops">Loops</a></h3>
 <p>A <code>LoopOperation</code> is a loop that the instrument runs. It holds the operations of its first pass,
 each with its <code>time</code> from the start of the schedule, and is done <code>repetitions</code> times, a pass every

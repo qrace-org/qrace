@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -195,6 +195,7 @@
 <tr><td>Definition, references, rename</td><td>Of the names that the program declares</td></tr>
 <tr><td>Outline</td><td>The registers, variables, gates and subroutines of the program</td></tr>
 <tr><td>Formatting</td><td>As <a href="cli.html#qrace-fmt"><code>qrace fmt</code></a> does</td></tr>
+<tr><td>Drawing</td><td>The circuit of the program, as <a href="#the-drawing-of-a-circuit">a request of its own</a></td></tr>
 </tbody>
 </table>
 </div>
@@ -203,6 +204,26 @@ first statement that does not parse. Of a program with inputs, and of what depen
 <code>qrace run</code></a> say it.</p>
 <p>Names are not checked in a calibration, which may use the ports and frames that a device declares, nor in a program that
 includes a file of its own. Of an OpenQASM 2 program only its syntax is checked, and formatting makes it OpenQASM 3.</p>
+<h2 id="the-drawing-of-a-circuit"><a class="header" href="#the-drawing-of-a-circuit">The drawing of a circuit</a></h2>
+<p>The request <code>qrace/draw</code> gives the circuit of an open program as SVG, for an editor that shows it beside the program:</p>
+<pre><code class="language-json">{"jsonrpc": "2.0", "id": 1, "method": "qrace/draw",
+ "params": {"textDocument": {"uri": "file:///bell.qasm"}, "theme": "dark", "width": 600}}
+</code></pre>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Parameter</th><th></th></tr>
+</thead>
+<tbody>
+<tr><td><code>theme</code></td><td><code>light</code>, unless given, or <code>dark</code></td></tr>
+<tr><td><code>width</code></td><td>The most that a row of the circuit is wide, in the units of the SVG: a longer circuit goes on in a row below. Without it there is one row</td></tr>
+</tbody>
+</table>
+</div>
+<p>The result has either the <code>svg</code>, one <code>&lt;svg&gt;</code> element, or the <code>reason</code> why there is none, for a person to read: <code>{"reason": "there are no gates to draw"}</code>. That is the reason for a program of pulses alone, and the pulses of a program with gates are left out.
+A program with a mistake in it has the mistake as its reason, with its line.</p>
+<p>An editor waits for the answer, so a circuit of more than 1,000 gates or 100 qubits is not drawn. <a href="drawing.html"><code>draw_svg</code></a> draws
+those.</p>
 <h2 id="in-an-editor"><a class="header" href="#in-an-editor">In an editor</a></h2>
 <p>An editor starts the command <code>qrace lsp</code>, which comes with the <a href="python.html">Python wheel</a> and talks over its standard input
 and output.</p>

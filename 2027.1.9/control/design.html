@@ -1,0 +1,649 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>qrace-control: pulses - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../searchindex-e0ee695c.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../toc-3ad0d1ad.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="design"><a class="header" href="#design">Design</a></h1>
+<p>qrace-control turns an OpenQASM 3 program into the instructions a radio frequency (RF) controller runs, sends them,
+and returns the results. It is a Rust library with a C ABI, so any language that can call C can use it, and no
+Python runs at any point.</p>
+<p>For Qblox hardware it replaces <code>qblox-scheduler</code>, <code>qblox-instruments</code> and <code>spirack</code> together. It keeps
+qblox-scheduler’s names and configuration files, so what is written for one works with the other.</p>
+<p>This opens quantum control to languages other than Python. Libraries that work at the level of quantum
+abstractions (Qiskit and the like) reach it through the OpenQASM 3 they already export, so none needs its own
+adapter. Applications such as
+<a href="https://github.com/qrace-org/qrace-cloud">qrace-runner</a> sit a level above and call it; qrace-control knows nothing of them.</p>
+<p>Two things are built on it:</p>
+<ul>
+<li><strong><code>qrace-twin</code></strong>, a digital twin of the whole setup: the clusters, the SPI racks, the wiring and the chip. See
+<a href="#the-twin">The twin</a>.</li>
+<li><strong><code>qrace-tuner</code></strong>, a component of its own: a calibration toolkit, a level above. See
+<a href="#qrace-tuner">qrace-tuner</a>.</li>
+</ul>
+<svg class="drawing" xmlns="http://www.w3.org/2000/svg" viewbox="0 0 760 330" width="760" height="330" role="img" aria-label="A program is parsed into a syntax tree, converted to a schedule, compiled to a timed schedule and then to instructions, which run on a cluster or its twin and give results.">
+<style>
+.drawing{--ink:#1d2733;--soft:#566270;--line:#7a8794;--paper:#fff;--group:#f3f5f8;--edge:#cbd2da;--sdk:#dcebfd;--control:#d6f1e6;--tuner:#fdebc8;--backend:#e8e1fb;--cloud:#fbdfe7;--other:#e9edf1;max-width:100%;height:auto;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:14px}
+@media (prefers-color-scheme:dark){.drawing{--ink:#e8edf3;--soft:#a9b5c2;--line:#8895a3;--paper:#1b222b;--group:#222b36;--edge:#435060;--sdk:#1f4468;--control:#1d5443;--tuner:#5f4817;--backend:#46397a;--cloud:#6b3048;--other:#37424f}}
+.drawing .paper{fill:var(--paper)}
+.drawing text{fill:var(--ink);text-anchor:middle}
+.drawing .name{font-weight:600}
+.drawing .soft{fill:var(--soft);font-size:12px}
+.drawing .left{text-anchor:start}
+.drawing .box{stroke:var(--line);stroke-width:1}
+.drawing .group{fill:var(--group);stroke:var(--edge)}
+.drawing .line{fill:none;stroke:var(--line);stroke-width:1.6}
+.drawing .tip{fill:var(--line)}
+.drawing .halo{stroke:var(--paper);stroke-width:5;paint-order:stroke;stroke-linejoin:round}
+.drawing .on-group{stroke:var(--group)}
+.drawing .sdk{fill:var(--sdk)}.drawing .control{fill:var(--control)}.drawing .tuner{fill:var(--tuner)}
+.drawing .backend{fill:var(--backend)}.drawing .cloud{fill:var(--cloud)}.drawing .other{fill:var(--other)}.drawing .plain{fill:var(--paper)}
+</style>
+<rect class="paper" width="760" height="330" rx="12" />
+<rect class="box plain" x="20" y="24" width="200" height="56" rx="8" />
+<text class="name" x="120" y="48">OpenQASM 3</text>
+<text class="soft" x="120" y="66">gates and OpenPulse</text>
+<rect class="box control" x="280" y="24" width="200" height="56" rx="8" />
+<text class="name" x="380" y="48">Syntax tree</text>
+<text class="soft" x="380" y="66">what the program says</text>
+<rect class="box control" x="540" y="24" width="200" height="56" rx="8" />
+<text class="name" x="640" y="48">Schedule</text>
+<text class="soft" x="640" y="66">operations in order</text>
+<rect class="box control" x="540" y="150" width="200" height="56" rx="8" />
+<text class="name" x="640" y="174">Timed schedule</text>
+<text class="soft" x="640" y="192">pulses, each with its time</text>
+<rect class="box control" x="280" y="150" width="200" height="56" rx="8" />
+<text class="name" x="380" y="174">Instructions</text>
+<text class="soft" x="380" y="192">Q1ASM and settings</text>
+<rect class="box control" x="20" y="150" width="200" height="56" rx="8" />
+<text class="name" x="120" y="174">Results</text>
+<text class="soft" x="120" y="192">points or bits</text>
+<rect class="box plain" x="540" y="256" width="200" height="56" rx="8" />
+<text class="name" x="640" y="280">Device configuration</text>
+<text class="soft" x="640" y="298">how a gate becomes pulses</text>
+<rect class="box plain" x="280" y="256" width="200" height="56" rx="8" />
+<text class="name" x="380" y="280">Hardware configuration</text>
+<text class="soft" x="380" y="298">which output is which port</text>
+<path class="line" d="M220 52 L280 52" />
+<path class="tip" d="M280 52 L271 56.5 L271 47.5Z" />
+<path class="line" d="M480 52 L540 52" />
+<path class="tip" d="M540 52 L531 56.5 L531 47.5Z" />
+<path class="line" d="M640 80 L640 150" />
+<path class="tip" d="M640 150 L635.5 141 L644.5 141Z" />
+<text class="soft halo" x="640" y="119">compile to the device</text>
+<path class="line" d="M540 178 L480 178" />
+<path class="tip" d="M480 178 L489 173.5 L489 182.5Z" />
+<path class="line" d="M280 178 L220 178" />
+<path class="tip" d="M220 178 L229 173.5 L229 182.5Z" />
+<text class="soft" x="250" y="136">run, on a cluster or its twin</text>
+<path class="line" d="M640 256 L640 206" />
+<path class="tip" d="M640 206 L644.5 215 L635.5 215Z" />
+<path class="line" d="M380 256 L380 206" />
+<path class="tip" d="M380 206 L384.5 215 L375.5 215Z" />
+</svg>
+<h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
+<p>It covers:</p>
+<ul>
+<li><strong>An OpenQASM 3 subset</strong>: gates, <code>measure</code>, <code>reset</code>, <code>delay</code>, <code>barrier</code>, classical registers, shots, and <code>cal</code>
+and <code>defcal</code> blocks in OpenPulse.</li>
+<li><strong>Qblox clusters</strong>, on firmware 0.13.0 up to, not including, 3.0.0.</li>
+<li><strong>Qblox SPI racks</strong>: currents and voltages on S4g and D5a modules.</li>
+</ul>
+<p>It leaves out:</p>
+<ul>
+<li><strong>A loop on a measurement.</strong> A cluster plays an <code>if</code> on a result within a shot; it does not loop on one.</li>
+<li><strong>Calibration itself.</strong> qrace-control reads a device configuration; producing one is the caller’s work, which
+<code>qrace-tuner</code> does.</li>
+<li><strong>Presto.</strong> Its licence and wire protocol are not published, and it has no sequencer assembly, so it is a
+different model.</li>
+</ul>
+<h2 id="pipeline"><a class="header" href="#pipeline">Pipeline</a></h2>
+<pre><code>OpenQASM 3 source
+  │  parse
+  ▼
+syntax tree
+  │  convert
+  ▼
+schedule                              gate-level and pulse-level operations
+  │  compile to device                (uses: device configuration)
+  ▼
+timed schedule                        pulses and acquisitions only, each with its time
+  │  compile to hardware              (uses: hardware configuration)
+  ▼
+compiled instructions                 for Qblox: one sequence per sequencer, plus settings
+  │  run
+  ▼
+results
+</code></pre>
+<p>Each arrow is a function that can be called on its own. A caller that builds schedules itself starts at the
+third; one that already has compiled instructions uses only the last.</p>
+<h2 id="what-each-stage-hands-on"><a class="header" href="#what-each-stage-hands-on">What each stage hands on</a></h2>
+<ul>
+<li><strong>Syntax tree.</strong> The shape of <code>openqasm3.ast</code> and <code>openpulse.ast</code>, the reference Python packages, so a program
+parses to the same tree in both.</li>
+<li><strong>Schedule.</strong> Operations in order, at gate level or pulse level, mixed freely, as in qblox-scheduler. The gate
+operations are its gate library: <code>X</code>, <code>Y</code>, <code>Z</code>, <code>X90</code>, <code>Y90</code>, <code>Z90</code>, <code>H</code>, <code>S</code>, <code>SDagger</code>, <code>T</code>, <code>TDagger</code>, <code>Rxy</code>,
+<code>Rz</code>, <code>CZ</code>, <code>CNOT</code>, <code>Measure</code>, <code>Reset</code>. An OpenQASM gate outside it is decomposed into these. A <code>cal</code> or
+<code>defcal</code> body becomes pulse-level operations.</li>
+<li><strong>Timed schedule.</strong> Pulses, phase and frequency changes, and acquisitions, each on a port and a clock and each
+with its absolute time. It names no instrument, so a later controller is compiled from the same schedule.</li>
+<li><strong>Compiled instructions.</strong> Whatever one instrument needs. For a Qblox cluster: per sequencer, a Q1ASM program,
+waveforms, weights and acquisitions, and the module and sequencer settings.</li>
+<li><strong>Results.</strong> Per acquisition label, the IQ values or the thresholded bits, as the measurement’s acquisition
+protocol says.</li>
+</ul>
+<h2 id="names"><a class="header" href="#names">Names</a></h2>
+<p>Ports, clocks, operations and acquisition protocols carry qblox-scheduler’s names.</p>
+<ul>
+<li><strong>Ports</strong>: <code>q0:mw</code> (microwave), <code>q0:res</code> (readout), <code>q0:fl</code> (flux).</li>
+<li><strong>Clocks</strong>: <code>q0.01</code>, <code>q0.12</code>, <code>q0.ro</code>; <code>cl0.baseband</code> and <code>digital</code> for signals with no carrier.</li>
+<li><strong>A port and clock together</strong>: <code>q0:mw-q0.01</code>. An OpenPulse frame is one such pair.</li>
+<li><strong>Operations and acquisition protocols</strong>: <code>DRAGPulse</code>, <code>SquarePulse</code>, <code>ShiftClockPhase</code>, <code>SetClockFrequency</code>,
+<code>IQIntegration</code>, <code>ThresholdedIQIntegration</code>, <code>Trace</code>, and the rest of its libraries.</li>
+</ul>
+<h2 id="what-the-caller-supplies"><a class="header" href="#what-the-caller-supplies">What the caller supplies</a></h2>
+<p>Both are the files a qblox-scheduler set-up has, read as JSON or YAML, so an existing set-up needs no
+conversion.</p>
+<ul>
+<li><strong>Device configuration</strong>: the quantum device, its elements and its edges. Per element, the ports, the clock
+frequencies, and the parameters of each gate (for a transmon: <code>rxy</code>, <code>measure</code>, <code>reset</code>). It says how a
+gate-level operation becomes pulses.
+A number that sets what is played has no default: a gate that needs one that is not set is refused.</li>
+<li><strong>Hardware configuration</strong>: <code>hardware_description</code> (the cluster and the module in each slot),
+<code>hardware_options</code> (per port and clock: modulation frequencies, mixer corrections, gains, attenuations,
+latency corrections) and <code>connectivity</code> (which module output or input is which port).</li>
+</ul>
+<p>Both are plain data handed to the function that needs them. qrace-control never fetches them, and never reads a file
+the caller did not name.</p>
+<h2 id="instruments"><a class="header" href="#instruments">Instruments</a></h2>
+<ul>
+<li><strong>Qblox cluster.</strong> SCPI text over TCP port 5025. The instrument assembles Q1ASM itself, so qrace-control sends the
+program as text. Its limits (time grid, longest wait, waveform memory, sequencers per module) are constants
+named once in the module <code>qblox</code>.</li>
+<li><strong>Qblox SPI rack.</strong> Serial bytes to the controller module. It holds static settings, the bias currents (S4g) and
+voltages (D5a). The caller sets and reads them through their own functions; they are not part of a schedule,
+and qblox-scheduler has no configuration for them to follow. A value is read from the rack each time, never
+remembered, and a ramp blocks until it is done. The serial port is opened with <code>serial2</code>.</li>
+</ul>
+<p><strong>A range of cluster firmware is supported</strong>, the one <code>qblox-instruments</code> states for its releases from 1.1.0
+up: 0.13.0 up to, not including, 3.0.0. qrace-control sends only commands the lowest version has, and refuses an
+instrument outside the range.</p>
+<h2 id="crates"><a class="header" href="#crates">Crates</a></h2>
+<p>A program in Rust uses the crate <code>qrace-control</code>, and <code>qrace-twin</code> if it runs without hardware. These two are published. The
+others are parts of this repository only: from them the packages of the other languages are built.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Folder of <code>crates/</code></th><th>Crate</th><th>Does</th><th>Knows nothing of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>interface/rust</code></td><td><code>qrace-control</code></td><td>The library, and its public Rust API: the pipeline’s functions</td><td>The C ABI</td></tr>
+<tr><td><code>interface/c</code></td><td><code>qrace-control-ffi</code></td><td>The C ABI and its generated header</td><td></td></tr>
+<tr><td><code>twin/twin</code></td><td><code>qrace-twin</code></td><td>The twin: clusters, SPI racks, wiring and chip; not part of the library</td><td>Schedules, the library</td></tr>
+<tr><td><code>twin/c</code></td><td><code>qrace-twin-ffi</code></td><td>The twin’s C ABI and its generated header</td><td></td></tr>
+<tr><td><code>tools/bindgen</code></td><td><code>qrace-control-bindgen</code></td><td>Reads the Rust source of a C ABI and writes <code>abi.json</code>, and from it the low layer of each wrapper in another language; not part of the library</td><td>Every crate above: it reads source, and links none</td></tr>
+</tbody>
+</table>
+</div>
+<p>The library’s parts are modules of its crate, which users find by these names. A part uses only those listed above it:</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Module</th><th>Does</th><th>Knows nothing of</th></tr>
+</thead>
+<tbody>
+<tr><td><code>error</code></td><td>The error type that every part returns, but for <code>dataset</code></td><td>Everything else</td></tr>
+<tr><td><code>timeouts</code>, not public</td><td>The timeouts of a connection, which hold though signals interrupt a wait</td><td>Everything else</td></tr>
+<tr><td><code>dataset</code></td><td>Measured values over named axes, in files that numpy reads</td><td>Everything else</td></tr>
+<tr><td><code>gates</code></td><td>The matrices of gates on one and two qubits, and the gates a matrix is taken apart into</td><td>Everything else</td></tr>
+<tr><td><code>qasm</code></td><td>Lexer, hand-written parser, syntax tree</td><td>Schedules, instruments</td></tr>
+<tr><td><code>schedule</code></td><td>Schedule, timed schedule, conversion from a syntax tree, compilation to device</td><td>Instruments</td></tr>
+<tr><td><code>qblox</code></td><td>Compilation to Qblox instructions; the SCPI transport</td><td>Other instruments</td></tr>
+<tr><td><code>spirack</code></td><td>The SPI rack’s serial protocol</td><td>Schedules, other instruments</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong><code>interface/</code></strong> is how a caller reaches the library: the Rust API and the C ABI. The wrappers in
+<code>bindings/</code> are built on these.</li>
+<li><strong><code>twin/</code></strong> is the digital twin, with a C ABI of its own.</li>
+<li><strong><code>tools/</code></strong> holds what is run while developing and is in no library: the
+<a href="reference/bindgen.html">wrapper generator</a>.</li>
+</ul>
+<p>The twin knows the library by what it sends over the wire only, as a real instrument does: it shares no
+code with the library it checks, so a mistake in one is not repeated in the other. The library uses it
+in tests only.</p>
+<p>Inside <code>qblox</code>, compilation and transport are separate modules: compilation does no input or output,
+and the transport knows nothing of schedules.</p>
+<h2 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h2>
+<ul>
+<li><strong>Text, numbers, handles and structs of C cross the boundary.</strong> Source and documents go in as UTF-8
+text, read once into handles. Results and what an instrument answers come out as arrays and plain structs, and
+only what has no fixed shape as JSON text. No language has to know how Rust lays out a struct of its own.</li>
+<li><strong>Stateful things are opaque handles</strong>: a connection to an instrument is created, used and closed through
+functions.</li>
+<li><strong>Documents are opaque handles too</strong>: a configuration, a schedule or instructions is read from text once,
+with its format given as a <code>QraceControlFormat</code>, and checked fully there; what compiles or runs takes the handles.</li>
+<li><strong>Every function returns a status code.</strong> The message for the last error on the calling thread is read with a
+separate function.</li>
+<li><strong>qrace-control frees what qrace-control allocates.</strong> Every buffer it returns has a matching free function.</li>
+<li><strong>No panic crosses the boundary.</strong> A panic is caught and returned as an error.</li>
+<li><strong><code>unsafe</code> is written in <code>qrace-control-ffi</code> only</strong>, and generated into the addons for JavaScript, which call
+it. The Python wrapper has none of its own; PyO3 generates it.</li>
+</ul>
+<p>The shape:</p>
+<pre><code class="language-c">QraceControlStatus qrace_control_qblox_connect(const char *address, uint32_t timeout_ms, QraceControlQbloxCluster **cluster);
+QraceControlStatus qrace_control_qblox_upload_sequence(QraceControlQbloxCluster *cluster, uint32_t slot, uint32_t sequencer,
+                                    const QraceControlSequence *sequence);
+QraceControlStatus qrace_control_hardware_config_read(const char *text, QraceControlFormat format, QraceControlHardwareConfig **config);
+QraceControlStatus qrace_control_compile_to_device(const QraceControlSchedule *schedule, const QraceControlDeviceConfig *device,
+                                QraceControlTimedSchedule **timed);
+QraceControlStatus qrace_control_qblox_compile(const QraceControlTimedSchedule *timed, const QraceControlHardwareConfig *hardware,
+                            QraceControlCompiledInstructions **compiled);
+QraceControlStatus qrace_control_compiled_instructions_get_cluster(const QraceControlCompiledInstructions *compiled,
+                                                const char *name, QraceControlClusterInstructions **instructions);
+QraceControlStatus qrace_control_qblox_prepare(QraceControlQbloxCluster *cluster, const QraceControlClusterInstructions *instructions);
+QraceControlStatus qrace_control_compile(const char *qasm, const QraceControlDeviceConfig *device, const QraceControlHardwareConfig *hardware,
+                      uint32_t repetitions, const QraceControlConversionOptions *options,
+                      QraceControlCompiledInstructions **compiled);
+const char *qrace_control_last_error_message(void);
+void qrace_control_free_string(char *text);
+void qrace_control_qblox_close(QraceControlQbloxCluster *cluster);
+</code></pre>
+<h2 id="wrappers"><a class="header" href="#wrappers">Wrappers</a></h2>
+<ul>
+<li><strong>Python</strong> binds the Rust API directly with PyO3, in <code>bindings/python</code>.</li>
+<li><strong>Go</strong> binds the C ABI with cgo, in <code>bindings/go</code>.</li>
+<li><strong>Other languages</strong> bind the C ABI through a low layer that is generated, under a layer written by hand in
+the language’s own idiom. C++, C#, Dart, Java, Ruby, Swift, R, and JavaScript with TypeScript have both. The
+<a href="reference/bindgen.html">wrapper generator</a> reads the source of a C ABI and writes what it is to <code>abi.json</code>,
+beside the crate’s <code>Cargo.toml</code>: its functions, handles, structs and enums, and who frees what. From that it
+writes each language’s low layer to <code>bindings/&lt;language&gt;/generated</code>. That of JavaScript is an addon in Rust that
+links the C ABI. It can write those of Go and Python too, and serves any library whose C ABI keeps to the same
+conventions, as those of <code>qrace</code> and <code>qrace-tuner</code> do.</li>
+</ul>
+<p>A wrapper adds its language’s idioms (exceptions or error values, native arrays) and no behaviour.</p>
+<h2 id="behaviour-as-a-library"><a class="header" href="#behaviour-as-a-library">Behaviour as a library</a></h2>
+<ul>
+<li><strong>Calls block</strong>, and those that talk to an instrument take a timeout.</li>
+<li><strong>A connection is used by one thread at a time.</strong> Compilation holds no state and can run on any number of
+threads.</li>
+<li><strong>Errors are one type</strong>, carrying a kind and a message. An error in a program also carries its line and
+column, which it shows before the message.</li>
+<li><strong>qrace-control never takes over its host</strong>: it does not exit the process, print, install signal handlers, or keep
+global state.</li>
+</ul>
+<h2 id="testing"><a class="header" href="#testing">Testing</a></h2>
+<ul>
+<li><strong>Emulators speak the real wire protocols</strong>: a cluster over a socket, an SPI rack over a serial port, which is
+a pseudo-terminal and so needs Unix. The vendors’ own dummies run inside Python, so a native library cannot
+connect to them.</li>
+<li><strong>The SPI rack emulator is driven by the vendor’s driver too</strong>: <code>spirack</code> under <code>qblox-instruments</code> sets and
+reads it, and the bytes they sent are a fixture that qrace-control’s own are compared with.</li>
+<li><strong>The transport is checked against the vendor’s dummy too</strong>: <code>tests/reference/</code> puts the dummy cluster of
+<code>qblox-instruments</code> behind a socket, and the same cluster tests run against it.</li>
+<li><strong>Each stage is compared with its Python reference</strong> on the same input: syntax trees with <code>openqasm3</code> and
+<code>openpulse</code>, timed schedules and compiled instructions with <code>qblox-scheduler</code>. Python is needed for these tests
+only.</li>
+</ul>
+<h2 id="the-twin"><a class="header" href="#the-twin">The twin</a></h2>
+<p><code>qrace-twin</code> is a digital twin of all that is behind the library: the Qblox clusters, the SPI racks, the wiring and the
+chip. A program connects to it as to the real setup, and what it measures is what the physics gives. It is for tests, of
+qrace-control and of what is built on it, and is not part of the library. How to use it is in
+<a href="reference/twin.html">the reference</a>.</p>
+<p>It has two layers: the instruments, and the chip with its wiring.</p>
+<p><strong>The instruments</strong>, in <code>qrace_twin::emulator</code>. An SPI rack keeps what is set. A cluster plays programs, which is what
+it does whatever is wired to it:</p>
+<ul>
+<li>It assembles an uploaded Q1 program as a cluster does, and refuses what a cluster refuses.</li>
+<li>When sequencers are started, every started sequencer of every module runs from one common start, each to a
+timeline: what it played, set and acquired, and when.</li>
+<li>It makes each output from its timeline: waveforms, gains, offsets, the NCO, the mixer and the local
+oscillator.</li>
+<li>It acquires what arrives at each input: delayed, demodulated, integrated or weighted, thresholded and
+binned, or recorded by the scope. A result goes to the sequencers that play on it.</li>
+</ul>
+<p><strong>The chip and its wiring</strong>, in the rest of the crate: the true parameters of the transmons, resonators and
+couplers, and which output drives which line. It takes what the outputs play and the currents of the emulated
+SPI rack, and gives what comes back to each input.</p>
+<p>What joins the two is one trait, <code>Link</code>: given what every output played in a run, what arrives at each
+input. Instruments without a chip have two others: nothing, where an input hears silence, and a cable from an output to
+an input.</p>
+<ul>
+<li><strong>Time is not real.</strong> A run is played when it is started, and is done when it is played. Nothing waits a
+repetition time.</li>
+<li><strong>Signals are pulses on a carrier, each with its time</strong>, not a stream of samples. One is sampled only
+where an acquisition integrates it or a chip needs it.</li>
+<li><strong>Each shot is played until the shots settle</strong>, and a stretch between readings that repeats is worked out
+once, as tergite-twin does. A stretch played on populations within 1e-10 of those it was last played on
+leaves what it left then.</li>
+<li><strong>Noise comes from a seed</strong> the caller gives, so a test measures the same each time.</li>
+<li><strong>The wiring is written apart from the hardware configuration</strong>, which the twin never reads: a mistake in
+the hardware configuration then shows, as a tone on the wrong line.</li>
+<li><strong>A transmon turns the way its <code>phase_direction</code> says.</strong> tergite-twin found that Qblox documents one sign
+for a phase offset and a chip may show the other, by where the local oscillator sits. The emulator keeps an
+offset apart from the phase its NCO accumulates, and the chip adds or subtracts it.</li>
+</ul>
+<p>The chip is tergite-twin’s, ported by hand:</p>
+<ul>
+<li><strong>A transmon</strong> has three levels, in a frame turning at its frequency. Drives turn it, and the time between
+them relaxes and dephases it (Lindblad). It is never reset: too short a repetition leaves it excited.</li>
+<li><strong>A resonator</strong> is a hanger on a feedline. Its dip moves with its transmon’s level. A reading draws the
+level from the populations and clears the coherences.</li>
+<li><strong>A coupler</strong> is a transmon tuned by flux, from the current of an SPI rack and the pulses of a flux line. One
+whose line plays joins its two transmons into one cell; a parked one shifts their frequencies.</li>
+</ul>
+<p>Its files are tergite-twin’s models, read as TOML, JSON or YAML: the chip (<code>transmons</code>, <code>resonators</code>,
+<code>couplers</code>) and the wiring (<code>drives</code>, <code>feedlines</code>, <code>fluxes</code>, <code>biases</code>).</p>
+<p>The chip is a <code>Link</code>: it is asked what reaches an input over a stretch. An acquisition on a feedline’s input
+is a reading, and the emulator asks for them the earliest first across the cluster, so the chip is played
+forward from one reading to the next. Its linear algebra is nalgebra’s. Idling is exact, by the
+exponential of the superoperator split by how many excitations an element of the density matrix
+moves, which idling keeps. Pulses that overlap and flux pulses are played in short unitary steps, the
+loss applied each nanosecond; a superoperator of the size of a coupled pair’s, up to 441 by 441, would
+take too long to exponentiate for each sample of a pulse. What a stretch between two readings does to
+each dressed state is kept once the stretch repeats, as tergite-twin keeps it. A feedline’s noise is
+given to the emulator as a level, which draws it once for each integrated value rather than for each
+sample.</p>
+<p>Most of a shot’s time goes to what each nanosecond of it plays, so the emulator builds a tone only
+where an output plays and turns carriers by a step each sample. A drive or flux line’s NCO is not
+reset between shots, and its local oscillator runs on, so the phases of pulses on two lines differ
+from shot to shot; a stretch that a pulse on a coupled pair depends on is then played each shot. A
+flux pulse’s carrier phase, and the phases of two drives that overlap, then differ each time they play,
+but each of their samples does the same as a function of one phase: the carrier’s, or the second
+drive’s against the first’s, the first’s a turn of the frame, which keeps the number of excitations.
+Once a sample repeats, its unitary is kept as a Fourier sum over that phase, known within 1e-10 of
+stepping through it, and a flat CZ is summed rather than stepped.
+A chip can round a flux pulse’s carrier phase to bins (<code>flux_phase_bins</code>, as tergite-twin does at 64), and
+then the pulse at a bin is played as one superoperator of the cell, its loss applied around each 20 ns of
+it, which is kept for every shot whose phase falls in the bin. That costs about 1e-3 in populations
+over a CZ benchmark, of which the bin’s width is most; a drive’s phase is never rounded, as 20 rounds of
+a drive’s phase at 64 bins are off by 2e-2.
+<code>cargo bench -p qrace-twin</code> measures a recalibration of a coupled pair.</p>
+<p>It is started four ways, each giving the addresses of its clusters and racks, which a program then connects
+to as to real ones:</p>
+<ul>
+<li>in Rust, by a function of <code>qrace-twin</code>;</li>
+<li>from a shell, by the <code>qrace-twin</code> binary;</li>
+<li>from Python, by <code>qrace.twin</code>, which calls the Rust crate as the rest of the wrapper does;</li>
+<li>from any other language, by the C ABI of <code>qrace-twin-ffi</code>, which follows <a href="#c-abi">the rules</a> of
+<code>qrace-control-ffi</code>. It is a library of its own, so <code>qrace-control-ffi</code> carries no physics, and a shared one
+with names of its own, so that a program links it beside the static <code>qrace-control-ffi</code>.</li>
+</ul>
+<p>It is checked three ways:</p>
+<ul>
+<li><strong>The assembler</strong> against the one <code>qblox-instruments</code> ships: both take or refuse the same programs.</li>
+<li><strong>The played cluster</strong> by what a cable gives, which is known in closed form: a square pulse at full scale
+is 1 in the IQ plane.</li>
+<li><strong>The chip</strong> against tergite-twin, on the same chip and the same programs, and by measuring back the
+parameters it was given.</li>
+</ul>
+<p>The twin is written from the same sources as qrace-control, so the two could share a misreading. The checks against other
+software are there to find one.</p>
+<h2 id="qrace-tuner"><a class="header" href="#qrace-tuner">qrace-tuner</a></h2>
+<p>A component of its own: a Rust library with a C ABI that tunes up a chip. Its calibration nodes are OpenQASM 3
+programs with OpenPulse calibrations, run through qrace-control, and its analysis is in Rust. <a href="../tuner/design.html">Its design</a>
+is in its folder.</p>
+<ul>
+<li><strong>It depends on qrace-control, never the reverse.</strong> Nothing here names it in code.</li>
+<li><strong>It uses the public API only</strong>: what any caller of the <code>qrace-control</code> crate has. A thing it needs is added
+here as a feature for every caller, with its tests and documentation, and never as a back door.</li>
+<li><strong>It is tested on the twin</strong>, which it depends on for tests only.</li>
+<li><strong>Its tests run with each change here</strong> that can break it.</li>
+</ul>
+<h2 id="what-it-is-built-from"><a class="header" href="#what-it-is-built-from">What it is built from</a></h2>
+<p>qrace-control is Apache-2.0.</p>
+<ul>
+<li><strong><code>openqasm3</code> and <code>openpulse</code></strong> (Apache-2.0): the reference parser, ported to Rust by hand. ANTLR, which
+generates the reference, has no official Rust target. Qiskit’s Rust <code>openqasm3_parser</code> is not used: one
+benchmark found it parsing few of its test files, and its <code>defcal</code> support is unconfirmed.</li>
+<li><strong><code>qblox-scheduler</code></strong> (BSD-3-Clause): the schedule, its names, both configuration files, and how a schedule
+becomes Q1ASM. It takes no OpenQASM 3; an OpenQASM 2 adapter is in its unreleased changes. quantify-scheduler is
+deprecated and is not a reference.</li>
+<li><strong><code>qblox-applications</code></strong>: the transmon element, which says how a transmon’s gates become pulses. It moved out
+of qblox-scheduler at 1.0.0 and is not published, so no code is derived from it: qrace-control reads the element’s
+fields from qblox-scheduler’s shipped example and makes its gates as quantify-scheduler’s transmon did, with
+qblox-scheduler’s pulse and measurement factories.</li>
+<li><strong><code>qblox-instruments</code></strong> (BSD 4-Clause) and <strong><code>spirack</code></strong> (MIT): the commands and bytes each operation sends.</li>
+<li><strong><code>tergite-twin</code></strong> (Apache-2.0): the twin’s chip, its wiring, and how a sequencer’s program becomes a
+timeline, an output and an acquisition. It runs inside the Python driver of <code>qblox-instruments</code>, so it is
+ported, not called.</li>
+</ul>
+<p>Code derived from any of them keeps its notices. BSD 4-Clause carries an advertising clause, so the Qblox
+transport is written from the protocol the driver speaks, not translated from the driver’s code.</p>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../sdk/reference/go.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../control/reference/openqasm.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../sdk/reference/go.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../control/reference/openqasm.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../mark-09e88c2c.min.js"></script>
+        <script src="../searcher-09f2665d.js"></script>
+
+        <script src="../clipboard-1626706a.min.js"></script>
+        <script src="../highlight-abc7f01d.js"></script>
+        <script src="../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../theme/languages-442920c5.js"></script>
+        <script src="../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

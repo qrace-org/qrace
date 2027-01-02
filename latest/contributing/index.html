@@ -38,7 +38,7 @@
             const path_to_root = "../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../toc-3ad0d1ad.js"></script>
@@ -198,6 +198,7 @@ contact@quantum.chalmersnextlabs.se.</p>
 <tr><td><code>qrace-sdk</code></td><td>The SDK: builds, draws, simulates and sends circuits. Its Rust crate, <code>qrace</code>, has the other libraries too, each behind a feature</td></tr>
 <tr><td><code>docs</code></td><td>The documentation’s site, with a link to each component’s own pages</td></tr>
 <tr><td><code>tools</code></td><td>What checks all of them, and what draws the documentation’s drawings</td></tr>
+<tr><td><code>plans</code></td><td>What is planned in detail, for items of the roadmap that are too long for it</td></tr>
 </tbody>
 </table>
 </div>
@@ -221,13 +222,13 @@ names a path into another’s folder. These are the dependencies there may be:</
 <p>What one calls from a program is here. What one starts and leaves running, as a server, is in the application
 <a href="https://github.com/qrace-org/qrace-cloud">qrace-cloud</a>, which uses these components as anybody does: from their packages.</p>
 <h2 id="languages"><a class="header" href="#languages">Languages</a></h2>
-<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.8/capabilities.toml"><code>capabilities.toml</code></a> lists what each
+<p>What a component learns to do, it learns in all ten languages. <a href="https://github.com/qrace-org/qrace/blob/v2027.1.9/capabilities.toml"><code>capabilities.toml</code></a> lists what each
 does and the test that shows it, by the same name in every language; add to it what a user would miss. This fails when a
 language lacks the test:</p>
 <pre><code class="language-shell">uv run --project tools tools/check_capabilities.py
 </code></pre>
 <h2 id="notices"><a class="header" href="#notices">Notices</a></h2>
-<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.8/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
+<p>Every package has the licence and <a href="https://github.com/qrace-org/qrace/blob/v2027.1.9/NOTICE">NOTICE</a>, which holds the notices of the code that qrace is derived from and of
 the libraries it is built with. Write it again when a <code>Cargo.lock</code> changes, or its CI fails:</p>
 <pre><code class="language-shell">uv run --project tools tools/notices/write_notice.py
 </code></pre>
@@ -321,7 +322,7 @@ the repository’s own <code>release.yml</code>, which fetches the package by it
 and then makes the release’s page. <code>tests.yml</code> runs the repository’s tests. If one fails, the package is out all the same: mend it
 with a new version.</p>
 <ul>
-<li><strong>Go’s tag</strong> of 2027.1.8 is <code>v0.2701.8</code>: from 2 on, Go wants the first number of a version in every import, and
+<li><strong>Go’s tag</strong> of 2027.1.9 is <code>v0.2701.9</code>: from 2 on, Go wants the first number of a version in every import, and
 with a year there they would all change each January.</li>
 <li><strong>Swift’s C libraries</strong> stay in the release, as <code>&lt;library&gt;-&lt;version&gt;.artifactbundle.zip</code>. The package names them with their
 checksums, which the script compares, so never replace them in a release.</li>
@@ -335,7 +336,7 @@ says why. No attribution footers.</li>
 <code>Added</code>, <code>Changed</code> or <code>Fixed</code>. It starts with the component, and says in one or two sentences what changed and what one
 would have hit before. The reasoning goes in the commit’s body.</li>
 <li><a href="../roadmap.html">ROADMAP.md</a> lists only what is left to do. The commit that finishes an item deletes it there, and one that
-finds or leaves a gap adds it.</li>
+finds or leaves a gap adds it. A long item has a page in <code>plans</code>, which goes with it.</li>
 </ul>
 <h2 id="documentation"><a class="header" href="#documentation">Documentation</a></h2>
 <p>One <a href="https://rust-lang.github.io/mdBook/">mdBook</a> in <code>docs</code> holds all pages. Those of a component are in its own folder, and

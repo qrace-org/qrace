@@ -1,0 +1,479 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light sidebar-visible" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>C ABI - qrace</title>
+
+
+        <!-- Custom HTML head -->
+
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../../favicon-f8207c32.svg">
+        <link rel="stylesheet" href="../../css/variables-8adf115d.css">
+        <link rel="stylesheet" href="../../css/general-e96d0476.css">
+        <link rel="stylesheet" href="../../css/chrome-d279d366.css">
+        <link rel="stylesheet" href="../../css/print-9e4910d8.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../../fonts/fonts-9644e21d.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" id="mdbook-highlight-css" href="../../highlight-493f70e1.css">
+        <link rel="stylesheet" id="mdbook-tomorrow-night-css" href="../../tomorrow-night-4c0ae647.css">
+        <link rel="stylesheet" id="mdbook-ayu-highlight-css" href="../../ayu-highlight-3fdfc3ac.css">
+
+        <!-- Custom theme stylesheets -->
+        <link rel="stylesheet" href="../../theme/languages-31ff9bf1.css">
+        <link rel="stylesheet" href="../../theme/drawings-30dadbf8.css">
+        <link rel="stylesheet" href="../../theme/versions-c23dcf9e.css">
+        <link rel="stylesheet" href="../../theme/logo-de285605.css">
+
+
+        <!-- Provide site root and default themes to javascript -->
+        <script>
+            const path_to_root = "../../";
+            const default_light_theme = "light";
+            const default_dark_theme = "navy";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
+        </script>
+        <!-- Start loading toc.js asap -->
+        <script src="../../toc-3ad0d1ad.js"></script>
+    </head>
+    <body>
+    <div id="mdbook-help-container">
+        <div id="mdbook-help-popup">
+            <h2 class="mdbook-help-title">Keyboard shortcuts</h2>
+            <div>
+                <p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>
+                <p>Press <kbd>S</kbd> or <kbd>/</kbd> to search in the book</p>
+                <p>Press <kbd>?</kbd> to show this help</p>
+                <p>Press <kbd>Esc</kbd> to hide this help</p>
+            </div>
+        </div>
+    </div>
+    <div id="mdbook-body-container">
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                let theme = localStorage.getItem('mdbook-theme');
+                let sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            const default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? default_dark_theme : default_light_theme;
+            let theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            const html = document.documentElement;
+            html.classList.remove('light')
+            html.classList.add(theme);
+            html.classList.add("js");
+        </script>
+
+        <input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            let sidebar = null;
+            const sidebar_toggle = document.getElementById("mdbook-sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+                sidebar_toggle.checked = false;
+            }
+            if (sidebar === 'visible') {
+                sidebar_toggle.checked = true;
+            } else {
+                html.classList.remove('sidebar-visible');
+            }
+        </script>
+
+        <nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents">
+            <!-- populated by js -->
+            <mdbook-sidebar-scrollbox class="sidebar-scrollbox"></mdbook-sidebar-scrollbox>
+            <noscript>
+                <iframe class="sidebar-iframe-outer" src="../../toc.html"></iframe>
+            </noscript>
+            <div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <div id="mdbook-page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                <div id="mdbook-menu-bar-hover-placeholder"></div>
+                <div id="mdbook-menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="mdbook-sidebar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"/></svg></span>
+                        </label>
+                        <button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M371.3 367.1c27.3-3.9 51.9-19.4 67.2-42.9L600.2 74.1c12.6-19.5 9.4-45.3-7.6-61.2S549.7-4.4 531.1 9.6L294.4 187.2c-24 18-38.2 46.1-38.4 76.1L371.3 367.1zm-19.6 25.4l-116-104.4C175.9 290.3 128 339.6 128 400c0 3.9 .2 7.8 .6 11.6c1.8 17.5-10.2 36.4-27.8 36.4H96c-17.7 0-32 14.3-32 32s14.3 32 32 32H240c61.9 0 112-50.1 112-112c0-2.5-.1-5-.2-7.5z"/></svg></span>
+                        </button>
+                        <ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-default_theme">Auto</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="mdbook-theme-ayu">Ayu</button></li>
+                        </ul>
+                        <button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (`/`)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352c79.5 0 144-64.5 144-144s-64.5-144-144-144S64 128.5 64 208s64.5 144 144 144z"/></svg></span>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">qrace</h1>
+
+                    <div class="right-buttons">
+                        <a href="../../print.html" title="Print this book" aria-label="Print this book">
+                            <span class=fa-svg id="print-button"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M128 0C92.7 0 64 28.7 64 64v96h64V64H354.7L384 93.3V160h64V93.3c0-17-6.7-33.3-18.7-45.3L400 18.7C388 6.7 371.7 0 354.7 0H128zM384 352v32 64H128V384 368 352H384zm64 32h32c17.7 0 32-14.3 32-32V256c0-35.3-28.7-64-64-64H64c-35.3 0-64 28.7-64 64v96c0 17.7 14.3 32 32 32H64v64c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V384zm-16-88c-13.3 0-24-10.7-24-24s10.7-24 24-24s24 10.7 24 24s-10.7 24-24 24z"/></svg></span>
+                        </a>
+                        <a href="https://github.com/qrace-org/qrace" title="Git repository" aria-label="Git repository">
+                            <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6zm-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3zm44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9zM244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8zM97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1zm-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7zm32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1zm-11.4-14.7c-1.6 1-1.6 3.6 0 5.9 1.6 2.3 4.3 3.3 5.6 2.3 1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2z"/></svg></span>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="mdbook-search-wrapper" class="hidden">
+                    <form id="mdbook-searchbar-outer" class="searchbar-outer">
+                        <div class="search-wrapper">
+                            <input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="mdbook-searchresults-outer" aria-describedby="searchresults-header">
+                            <div class="spinner-wrapper">
+                                <span class=fa-svg id="fa-spin"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M304 48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zm0 416c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM48 304c26.5 0 48-21.5 48-48s-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48zm464-48c0-26.5-21.5-48-48-48s-48 21.5-48 48s21.5 48 48 48s48-21.5 48-48zM142.9 437c18.7-18.7 18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zm0-294.2c18.7-18.7 18.7-49.1 0-67.9S93.7 56.2 75 75s-18.7 49.1 0 67.9s49.1 18.7 67.9 0zM369.1 437c18.7 18.7 49.1 18.7 67.9 0s18.7-49.1 0-67.9s-49.1-18.7-67.9 0s-18.7 49.1 0 67.9z"/></svg></span>
+                            </div>
+                        </div>
+                    </form>
+                    <div id="mdbook-searchresults-outer" class="searchresults-outer hidden">
+                        <div id="mdbook-searchresults-header" class="searchresults-header"></div>
+                        <ul id="mdbook-searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('mdbook-sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('mdbook-sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#mdbook-sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="mdbook-content" class="content">
+                    <main>
+                        <h1 id="c-abi"><a class="header" href="#c-abi">C ABI</a></h1>
+<p><code>qrace-control-ffi</code> builds a static and a shared library, <code>libqrace_control_ffi</code>, with the header
+<code>crates/interface/c/include/qrace_control.h</code>. Any language that can call C can use it.</p>
+<pre><code class="language-sh">cargo build --release -p qrace-control-ffi   # target/release/libqrace_control_ffi.{a,so,dylib}
+</code></pre>
+<pre><code class="language-c">#include &lt;stdio.h&gt;
+#include "qrace_control.h"
+
+int main(void) {
+    QraceControlQbloxCluster *cluster = NULL;
+    /* The address is a host or a host:port; 10000 is the timeout in milliseconds. */
+    if (qrace_control_qblox_connect("192.168.0.2", 10000, &amp;cluster) != QRACE_CONTROL_OK) {
+        fprintf(stderr, "%s\n", qrace_control_last_error_message());
+        return 1;
+    }
+
+    QraceControlSequence *sequence = NULL;
+    QraceControlSequencerReport *report = NULL;
+    QraceControlSequencerStatus status;
+    if (qrace_control_sequence_new("wait 100\nstop", NULL, 0, NULL, 0, NULL, 0, &amp;sequence) != QRACE_CONTROL_OK ||
+        qrace_control_qblox_upload_sequence(cluster, 2, 0, sequence) != QRACE_CONTROL_OK ||
+        qrace_control_qblox_arm_sequencer(cluster, 2, 0) != QRACE_CONTROL_OK ||
+        qrace_control_qblox_start_sequencer(cluster, 2, 0) != QRACE_CONTROL_OK ||
+        qrace_control_qblox_wait_for_sequencer(cluster, 2, 0, 10000, &amp;report) != QRACE_CONTROL_OK ||
+        qrace_control_sequencer_report_get(report, &amp;status) != QRACE_CONTROL_OK) {
+        fprintf(stderr, "%s\n", qrace_control_last_error_message());
+        qrace_control_sequencer_report_free(report);
+        qrace_control_sequence_free(sequence);
+        qrace_control_qblox_close(cluster);
+        return 1;
+    }
+    printf("%d %d\n", status.status, status.state);
+    qrace_control_sequencer_report_free(report);
+    qrace_control_sequence_free(sequence);
+    qrace_control_qblox_close(cluster);
+    return 0;
+}
+</code></pre>
+<h2 id="rules"><a class="header" href="#rules">Rules</a></h2>
+<ul>
+<li><strong>Every function returns a <code>QraceControlStatus</code>.</strong> <code>QRACE_CONTROL_OK</code> is 0. On anything else,
+<code>qrace_control_last_error_message()</code> returns the reason: a string the library owns, valid until the
+calling thread next calls the library. Read it on the thread that made the failing call.
+<code>qrace_control_last_error_line()</code> and <code>qrace_control_last_error_column()</code> are where in the text of a program that
+failure is, from 1, or 0 if it is not at a place in one, and <code>qrace_control_last_error_detail()</code> what a
+program is <a href="errors.html">refused for</a>, as JSON, or null.</li>
+<li><strong>Documents are handles, read and checked once.</strong> A hardware configuration, a device
+configuration, a schedule, a timed schedule and a cluster’s instructions
+are each read from text with their <code>qrace_control_X_read(text, format, &amp;handle)</code>, which refuses one that
+is wrong in any way: an attribute it does not have, one of the wrong type or one out of its
+range. What compiles takes those handles and returns handles, so nothing is read twice and
+nothing unchecked is compiled or run. <code>qrace_control_X_to_json</code> writes one as JSON, and <code>qrace_control_X_free</code> frees
+it.</li>
+<li><strong><code>QraceControlFormat</code> is the format of text.</strong> <code>QRACE_CONTROL_FORMAT_JSON</code> (0), <code>QRACE_CONTROL_FORMAT_YAML</code> (1) or
+<code>QRACE_CONTROL_FORMAT_TOML</code> (2): the same enum, with the same values, in both headers. A document read
+from a format it is not written in fails with <code>QRACE_CONTROL_INVALID_INPUT</code>.</li>
+<li><strong>Other values are typed.</strong> A sequence and the options of a conversion are built from their
+parts into handles, checked as they are built. What an instrument answers, and results, come out
+as <code>#[repr(C)]</code> structs whose pointers are into a handle, or into the cluster’s, until it is
+freed. A bin nothing was acquired into is NaN. A channel map and results go in as structs and
+arrays.</li>
+<li><strong>Only what has no fixed shape is JSON text</strong>: the syntax tree of <code>qrace_control_qasm_parse</code>, the
+configurations of a sequencer, a scope and a channel of a QTM and the changes to them, and what
+the scope of a channel of a QTM recorded. <code>qrace_control_X_to_json</code> writes a document as JSON too.</li>
+<li><strong>Free what the library returns.</strong> A <code>char **json</code> output is yours to free with
+<code>qrace_control_free_string</code>. A handle is yours to free with its <code>_free</code>, or <code>qrace_control_qblox_close</code>. All accept
+null. On a failure, the output is set to null.</li>
+<li><strong>One thread at a time per handle.</strong> Different handles may be used from different threads. Several threads may
+read one handle that nothing changes: a device configuration, a hardware configuration, the instructions of a
+cluster, and a chip and a wiring of the twin. Free it once none of them uses it.</li>
+<li><strong>Null is an error, not a crash.</strong> A null argument gives <code>QRACE_CONTROL_INVALID_INPUT</code>.</li>
+<li><strong>Timeouts are milliseconds.</strong></li>
+</ul>
+<h2 id="functions"><a class="header" href="#functions">Functions</a></h2>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace_control_qblox_connect(address, timeout_ms, &amp;cluster)</code></td><td>Connects and identifies the cluster.</td></tr>
+<tr><td><code>qrace_control_qblox_close(cluster)</code></td><td>Closes the connection and frees the handle.</td></tr>
+<tr><td><code>qrace_control_qblox_get_identity(cluster, &amp;identity)</code></td><td>What the cluster said it is, as a <code>QraceControlIdentity</code>; a serial or firmware version it did not report is null.</td></tr>
+<tr><td><code>qrace_control_qblox_get_module_count(cluster, &amp;count)</code>, <code>qrace_control_qblox_get_module(cluster, index, &amp;module)</code></td><td>The modules, in the order of their slots, as <code>QraceControlModule</code>s.</td></tr>
+<tr><td><code>qrace_control_sequence_new(program, waveforms, waveform_count, weights, weight_count, acquisitions, acquisition_count, &amp;sequence)</code>, <code>qrace_control_sequence_free(sequence)</code></td><td>A sequence of a Q1ASM program, <code>QraceControlWaveform</code>s, weights and <code>QraceControlAcquisitionSpec</code>s, checked: the program is ASCII, names are ones a cluster holds, given once, and samples are -1 to 1.</td></tr>
+<tr><td><code>qrace_control_sequence_read(text, format, &amp;sequence)</code></td><td>The same from a sequence file of qblox-instruments, JSON: <code>program</code>, <code>waveforms</code>, <code>weights</code> and <code>acquisitions</code>, where a map that is <code>null</code> counts as left out. An attribute a sequence lacks and a name given twice are refused, with where they are.</td></tr>
+<tr><td><code>qrace_control_qblox_upload_sequence(cluster, slot, sequencer, sequence)</code></td><td>Replaces a sequencer’s sequence.</td></tr>
+<tr><td><code>qrace_control_qblox_arm_sequencer</code>, <code>_start_sequencer</code>, <code>_stop_sequencer</code> <code>(cluster, slot, sequencer)</code></td><td>Control one sequencer.</td></tr>
+<tr><td><code>qrace_control_qblox_start_all_sequencers</code>, <code>_stop_all_sequencers</code> <code>(cluster)</code></td><td>Start every armed sequencer together; stop every sequencer.</td></tr>
+<tr><td><code>qrace_control_qblox_delete_acquisition_data(cluster, slot, sequencer)</code></td><td>Clears what a sequencer acquired, keeping its acquisitions.</td></tr>
+<tr><td><code>qrace_control_qblox_store_scope_acquisition(cluster, slot, sequencer, name)</code></td><td>Moves the trace the module’s scope recorded into an acquisition.</td></tr>
+<tr><td><code>qrace_control_qblox_get_sequencer_status(cluster, slot, sequencer, &amp;report)</code></td><td>Status, state and flags, as a <code>QraceControlSequencerReport</code>.</td></tr>
+<tr><td><code>qrace_control_qblox_wait_for_sequencer(cluster, slot, sequencer, timeout_ms, &amp;report)</code></td><td>The status once it is no longer running.</td></tr>
+<tr><td><code>qrace_control_sequencer_report_get(report, &amp;status)</code>, <code>qrace_control_sequencer_report_free(report)</code></td><td>The status as a <code>QraceControlSequencerStatus</code>: a <code>QraceControlSequencerStatuses</code>, a <code>QraceControlSequencerStates</code>, the exit code, the flags and the log.</td></tr>
+<tr><td><code>qrace_control_qblox_get_acquisitions(cluster, slot, sequencer, &amp;acquisitions)</code></td><td>Everything acquired.</td></tr>
+<tr><td><code>qrace_control_acquisitions_get_count(acquisitions, &amp;count)</code>, <code>qrace_control_acquisitions_get(acquisitions, index, &amp;acquisition)</code>, <code>qrace_control_acquisitions_free(acquisitions)</code></td><td>The acquisitions, in the order of their names, as <code>QraceControlAcquisition</code>s: name, index, the scope traces and the bins.</td></tr>
+<tr><td><code>qrace_control_qblox_check_error_queue(cluster)</code></td><td>Empties the cluster’s error queue; fails if it held anything.</td></tr>
+<tr><td><code>qrace_control_qblox_set_reference_source(cluster, is_internal)</code></td><td>Picks the cluster’s 10 MHz reference.</td></tr>
+<tr><td><code>qrace_control_qblox_set_module_parameter(cluster, slot, parameter, index, value)</code>, <code>qrace_control_qblox_get_module_parameter(cluster, slot, parameter, index, &amp;value)</code></td><td>One number of a module. <code>parameter</code> is a <code>QraceControlModuleParameter</code>: <code>QRACE_CONTROL_OUTPUT_ATTENUATION</code>, <code>QRACE_CONTROL_INPUT_ATTENUATION</code>, <code>QRACE_CONTROL_INPUT_GAIN</code>, <code>QRACE_CONTROL_DAC_OFFSET</code>, <code>QRACE_CONTROL_OUTPUT_AMPLIFIER_OFFSET</code>, <code>QRACE_CONTROL_INPUT_OFFSET</code>, <code>QRACE_CONTROL_LO_FREQUENCY</code> or <code>QRACE_CONTROL_LO_ENABLED</code>; <code>index</code> is the output, input or oscillator.</td></tr>
+<tr><td><code>qrace_control_qblox_get_sequencer_config(cluster, slot, sequencer, &amp;json)</code>, <code>qrace_control_qblox_update_sequencer_config(cluster, slot, sequencer, changes_json)</code></td><td>A sequencer’s settings. <code>changes_json</code> is an object from JSON pointer to value, such as <code>{"/awg/0/nco/freq_hz": 50e6}</code>; the rest is kept.</td></tr>
+<tr><td><code>qrace_control_qblox_get_channel_map</code>, <code>qrace_control_qblox_get_acquisition_channel_map</code> <code>(cluster, slot, sequencer, &amp;channels)</code>; <code>qrace_control_qblox_set_channel_map</code>, <code>qrace_control_qblox_set_acquisition_channel_map</code> <code>(cluster, slot, sequencer, &amp;map)</code></td><td>Which outputs, or inputs, each of a sequencer’s two paths is connected to, as a <code>QraceControlChannelMap</code>.</td></tr>
+<tr><td><code>qrace_control_channels_get(channels, &amp;map)</code>, <code>qrace_control_channels_free(channels)</code></td><td>The map a cluster answered with.</td></tr>
+<tr><td><code>qrace_control_qblox_get_scope_config(cluster, slot, &amp;json)</code>, <code>qrace_control_qblox_update_scope_config(cluster, slot, changes_json)</code></td><td>What a readout module’s scope records, and when.</td></tr>
+<tr><td><code>qrace_control_qblox_get_io_channel_config(cluster, slot, channel, &amp;json)</code>, <code>qrace_control_qblox_update_io_channel_config(cluster, slot, channel, changes_json)</code></td><td>The configuration of a channel of a <a href="qblox-compiler.html#the-qtm">QTM</a>. <code>changes_json</code> is an object from the name of a value to what to set it to: <code>{"out_mode": "high"}</code>.</td></tr>
+<tr><td><code>qrace_control_qblox_get_io_channel_scope_data(cluster, slot, channel, &amp;json)</code></td><td>What the scope of a channel of a QTM recorded since it was last read, as a JSON list.</td></tr>
+<tr><td><code>qrace_control_hardware_config_read(text, format, &amp;config)</code></td><td>Reads a <a href="qblox-compiler.html#hardware-configuration">hardware configuration</a>, JSON or YAML.</td></tr>
+<tr><td><code>qrace_control_device_config_read(text, format, &amp;config)</code></td><td>Reads a <a href="device-configuration.html">device configuration</a>, JSON or YAML.</td></tr>
+<tr><td><code>qrace_control_schedule_read(text, format, &amp;schedule)</code>, <code>qrace_control_timed_schedule_read(text, format, &amp;schedule)</code></td><td>Read a <a href="schedule.html">schedule</a> or a <a href="timed-schedule.html">timed schedule</a>, JSON.</td></tr>
+<tr><td><code>qrace_control_schedule_with_repetitions(schedule, repetitions, &amp;repeated)</code></td><td>A copy of a schedule that is run <code>repetitions</code> times, at least once.</td></tr>
+<tr><td><code>qrace_control_operation_gate(gate, qubits, qubit_count, overrides, override_count, &amp;operation)</code></td><td>A gate that is no more than its qubits, a <code>QraceControlGate</code> such as <code>QRACE_CONTROL_GATE_X90</code>, <code>QRACE_CONTROL_GATE_H</code> or <code>QRACE_CONTROL_GATE_CZ</code>. <code>overrides</code> are <code>QraceControlDeviceOverride</code>s: values that replace the device configuration’s for this gate, each a number, text or a flag as its <code>kind</code> says.</td></tr>
+<tr><td><code>qrace_control_operation_rxy</code>, <code>_rz</code>, <code>_measure</code>, <code>_conditional_reset</code></td><td>The gates with more than qubits.</td></tr>
+<tr><td><code>qrace_control_operation_idle_pulse</code>, <code>_square_pulse</code>, <code>_drag_pulse</code>, <code>_gauss_pulse</code>, <code>_ramp_pulse</code>, <code>_soft_square_pulse</code>, <code>_numerical_pulse</code>, <code>_voltage_offset</code>, <code>_shift_clock_phase</code>, <code>_set_clock_phase</code>, <code>_reset_clock_phase</code>, <code>_set_clock_frequency</code>, <code>_iq_integration</code>, <code>_thresholded_iq_integration</code>, <code>_trace</code>, <code>_trigger_count</code>, <code>_trigger_count_distribution</code>, <code>_thresholded_trigger_count</code>, <code>_timetag</code>, <code>_timetag_trace</code>, <code>_marker_pulse</code>, <code>_timestamp</code></td><td>The pulse-level operations of a <a href="schedule.html">schedule</a>, with qblox-scheduler’s fields in its order and units. A string, a number or a bool that is optional is passed as a pointer, null for the default; an enum is passed as a number, 0 for the default.</td></tr>
+<tr><td><code>qrace_control_operation_schedule(schedule, &amp;operation)</code>, <code>qrace_control_operation_loop(body, repetitions, strategy, &amp;operation)</code>, <code>qrace_control_operation_conditional(body, labels, label_count, operator, &amp;operation)</code></td><td>A schedule done as one operation; an operation done <code>repetitions</code> times, as a <code>QraceControlLoopStrategy</code> says; one done if the measurements with the labels came to 1, as a <code>QraceControlTriggerOperator</code> says.</td></tr>
+<tr><td><code>qrace_control_operation_stretch_delay(duration, names, factors, count, &amp;operation)</code>, <code>qrace_control_operation_synchronize(&amp;operation)</code></td><td>A wait of <code>duration</code> seconds and of each named stretch times its factor; and the point that lines with a stretch end at.</td></tr>
+<tr><td><code>qrace_control_operation_read_clock_phase(clock, reading, &amp;operation)</code></td><td>Reads the phase that a clock has by then, under a name.</td></tr>
+<tr><td><code>qrace_control_operation_shift_clock_phase_by_readings</code>, <code>_set_clock_phase_by_readings</code> <code>(phase, clock, names, factors, count, &amp;operation)</code></td><td>Shifts or sets the phase of a clock by <code>phase</code> degrees and by each named reading times its factor.</td></tr>
+<tr><td><code>qrace_control_operation_stepped(operation, step, &amp;stepped)</code></td><td>A copy of an operation that <a href="timed-schedule.html">grows by <code>step</code></a> in each pass of a loop.</td></tr>
+<tr><td><code>qrace_control_operation_free(operation)</code></td><td>Frees an operation. Each function that makes one checks it, and fails with <code>QRACE_CONTROL_INVALID_INPUT</code> for a value it cannot have.</td></tr>
+<tr><td><code>qrace_control_schedule_builder_new(name, repetitions, &amp;builder)</code>, <code>qrace_control_schedule_builder_free(builder)</code></td><td>A schedule being built.</td></tr>
+<tr><td><code>qrace_control_schedule_builder_set_clock(builder, clock, frequency)</code>, <code>qrace_control_schedule_builder_set_duration(builder, duration)</code></td><td>The schedule’s clocks and length.</td></tr>
+<tr><td><code>qrace_control_schedule_builder_add(builder, operation, placement, constraints, constraint_count)</code></td><td>Adds a copy of an operation where a <code>QraceControlPlacement</code> says (a label, <code>rel_time</code>, <code>ref_op</code>, and <code>ref_pt</code> and <code>ref_pt_new</code>, each a <code>QraceControlReferencePoint</code>), or where the one before it ends if <code>placement</code> is null. <code>QraceControlTimingConstraint</code>s are more places it may go.</td></tr>
+<tr><td><code>qrace_control_schedule_builder_build(builder, &amp;schedule)</code></td><td>The schedule of the operations added so far, as a <code>QraceControlSchedule</code>, checked: each label an operation is placed against is one an operation has.</td></tr>
+<tr><td><code>qrace_control_conversion_options_new(&amp;options)</code>, <code>qrace_control_conversion_options_free(options)</code></td><td>The options of a conversion, empty.</td></tr>
+<tr><td><code>qrace_control_conversion_options_add_bools</code>, <code>_add_integers</code>, <code>_add_floats</code> <code>(options, name, values, count, dimensions, dimension_count)</code></td><td>The value of one of the program’s <a href="openqasm.html#inputs">inputs</a>: one value with no dimensions, else an array of those dimensions, its values with the last dimension varying fastest.</td></tr>
+<tr><td><code>qrace_control_conversion_options_set_max_operations(options, count)</code></td><td>The most operations the schedule may have; more is <code>QRACE_CONTROL_STATUS_UNSUPPORTED</code>.</td></tr>
+<tr><td><code>qrace_control_conversion_options_add_include(options, name, text)</code>, <code>qrace_control_conversion_options_set_time_step(options, seconds)</code></td><td>A <a href="openqasm.html#included-files">file it includes</a>, and how long <a href="openqasm.html#the-unit-dt"><code>1dt</code></a> is.</td></tr>
+<tr><td><code>qrace_control_conversion_options_set_device(options, device)</code></td><td>The device that the program is for, which a <code>durationof</code> and a <code>stretch</code> need.</td></tr>
+<tr><td><code>qrace_control_conversion_options_set_loop_strategy(options, strategy)</code></td><td>How a <code>for</code> that the instrument can step is converted, a <code>QraceControlLoopStrategy</code>.</td></tr>
+<tr><td><code>qrace_control_cluster_instructions_read(text, format, &amp;instructions)</code></td><td>Reads one cluster’s instructions, JSON, as <code>qrace_control_cluster_instructions_to_json</code> writes them.</td></tr>
+<tr><td><code>qrace_control_X_to_json(handle, &amp;json)</code>, <code>qrace_control_X_free(handle)</code></td><td>For each <code>X</code> above: write it as JSON; free it.</td></tr>
+<tr><td><code>qrace_control_qasm_inspect(qasm, options, &amp;json)</code></td><td>What a program declares, from parsing it: see <a href="python.html"><code>inspect_program</code></a>. <code>options</code> gives the files it includes, and may be null.</td></tr>
+<tr><td><code>qrace_control_qasm_parse(qasm, &amp;json)</code></td><td>Parses a program. <code>json</code> is the <a href="openqasm.html#the-syntax-tree">syntax tree</a>.</td></tr>
+<tr><td><code>qrace_control_convert_to_schedule(qasm, options, &amp;schedule)</code></td><td>Converts an <a href="openqasm.html">OpenQASM 3</a> program to a <a href="schedule.html">schedule</a> that is run once. <code>options</code> may be null.</td></tr>
+<tr><td><code>qrace_control_compile_to_device(schedule, device_config, &amp;timed)</code></td><td>Compiles a schedule of gates to a <code>QraceControlTimedSchedule</code>. Needs no cluster.</td></tr>
+<tr><td><code>qrace_control_qblox_compile(timed, hardware_config, &amp;compiled)</code></td><td>Compiles a timed schedule to a <code>QraceControlCompiledInstructions</code>. Needs no cluster.</td></tr>
+<tr><td><code>qrace_control_compile(qasm, device_config, hardware_config, repetitions, options, &amp;compiled)</code></td><td>Compiles a program, to be run <code>repetitions</code> times, to a <code>QraceControlCompiledInstructions</code>. <code>options</code> may be null. Needs no cluster.</td></tr>
+<tr><td><code>qrace_control_compiled_instructions_get_name_count(compiled, &amp;count)</code>, <code>qrace_control_compiled_instructions_get_name(compiled, index, &amp;name)</code></td><td>The names of the clusters compiled for.</td></tr>
+<tr><td><code>qrace_control_compiled_instructions_get_cluster(compiled, name, &amp;instructions)</code></td><td>One cluster’s instructions, by cluster name, as a <code>QraceControlClusterInstructions</code>.</td></tr>
+<tr><td><code>qrace_control_compiled_instructions_get_generic_count(compiled, &amp;count)</code>, <code>qrace_control_compiled_instructions_get_generic(compiled, index, &amp;name, &amp;value)</code></td><td>What to set the <a href="qblox-compiler.html#external-local-oscillators">external local oscillators</a> to; none if there are none.</td></tr>
+<tr><td><code>qrace_control_compiled_instructions_to_json(compiled, &amp;json)</code>, <code>qrace_control_compiled_instructions_free(compiled)</code></td><td>An object from cluster name to that cluster’s instructions, with the settings of <a href="qblox-compiler.html#external-local-oscillators">external local oscillators</a> under <code>generic</code> if there are any; free it.</td></tr>
+<tr><td><code>qrace_control_qblox_prepare(cluster, instructions)</code></td><td>Sets the cluster up for one cluster’s instructions: settings, programs, waveforms.</td></tr>
+<tr><td><code>qrace_control_qblox_start(cluster, instructions)</code></td><td>Starts the instructions’ sequencers together.</td></tr>
+<tr><td><code>qrace_control_qblox_wait_done(cluster, instructions, timeout_ms)</code></td><td>Waits until every one of them has stopped.</td></tr>
+<tr><td><code>qrace_control_qblox_get_run_control(cluster, &amp;control)</code>, <code>qrace_control_run_control_free(control)</code></td><td>A handle to what <a href="qblox-compiler.html#stopping-a-run">stops a run</a>. Ask for it before the wait, and use it from another thread, also after the cluster is closed; free it.</td></tr>
+<tr><td><code>qrace_control_run_control_stop(control)</code></td><td>Stops the run: the call that waits for it returns <code>QRACE_CONTROL_STOPPED</code>.</td></tr>
+<tr><td><code>qrace_control_qblox_get_results(cluster, instructions, &amp;results)</code></td><td>What was measured, by acquisition label, as a <code>QraceControlResults</code>: see <a href="qblox-compiler.html#results">Results</a>.</td></tr>
+<tr><td><code>qrace_control_results_get_count(results, &amp;count)</code>, <code>qrace_control_results_get(results, index, &amp;result)</code></td><td>How many labels the results hold, and the label at an index, in the order of the labels, as a <code>QraceControlAcquisitionResult</code>: its <code>label</code>, <code>protocol</code> (a <code>QraceControlAcquisitionProtocol</code>), <code>bin_mode</code> (a <code>QraceControlBinMode</code>), <code>repetitions</code>, and its values as arrays the results hold until freed, by its <code>kind</code> (a <code>QraceControlValuesKind</code>). Points in the IQ plane are <code>values</code> (I) and <code>imaginary</code> (Q), <code>length</code> of each; thresholded values, counts and times are <code>values</code>; a distribution is <code>counts</code> and <code>occurrences</code>, <code>distribution_length</code> of each; time traces are <code>values</code> one after the other, the window <code>k</code> ending at <code>trace_ends[k]</code>, of <code>trace_count</code>. A value nothing was acquired for is NaN.</td></tr>
+<tr><td><code>qrace_control_results_free(results)</code></td><td>Frees results.</td></tr>
+<tr><td><code>qrace_control_qblox_join_bits(results, count, register, &amp;numbers)</code></td><td><a href="qblox-compiler.html#the-bits-of-a-register">The bits of a register</a> of an array of <code>QraceControlAcquisitionResult</code>s, one number for each repetition. Needs no cluster.</td></tr>
+<tr><td><code>qrace_control_numbers_get(numbers, &amp;values, &amp;length)</code>, <code>qrace_control_numbers_free(numbers)</code></td><td>Those numbers.</td></tr>
+<tr><td><code>qrace_control_compute_outputs(qasm, options, results, count, repetitions, &amp;outputs)</code></td><td>The <a href="openqasm.html#outputs">outputs</a> of a program from an array of <code>QraceControlAcquisitionResult</code>s, as <code>QraceControlOutputs</code>. Needs no cluster.</td></tr>
+<tr><td><code>qrace_control_outputs_get_count(outputs, &amp;count)</code>, <code>qrace_control_outputs_get(outputs, index, &amp;output)</code>, <code>qrace_control_outputs_free(outputs)</code></td><td>How many there are, and the one at an index, in the order of the names, as a <code>QraceControlOutput</code>: its <code>name</code>, <code>output_type</code> (a <code>QraceControlOutputType</code>), <code>width</code> (0 if none), <code>shape</code> of <code>dimension_count</code>, and <code>length</code> values in <code>bools</code>, <code>integers</code> or <code>floats</code>, by the type.</td></tr>
+<tr><td><code>qrace_control_spi_rack_connect(port, timeout_ms, &amp;rack)</code></td><td>Opens the serial port of an <a href="spi-rack.html">SPI rack</a>, or the <code>socket://host:port</code> of an emulated one, and unlocks it.</td></tr>
+<tr><td><code>qrace_control_spi_rack_close(rack)</code></td><td>Closes the connection and frees the handle. The rack outputs what it did.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_firmware_version(rack, &amp;text)</code></td><td>The controller’s firmware version, as plain text.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_temperature(rack, &amp;temperature)</code></td><td>The controller’s temperature, in degrees Celsius.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_battery_voltages(rack, &amp;positive, &amp;negative)</code></td><td>The battery voltages, in volts.</td></tr>
+<tr><td><code>qrace_control_spi_rack_add_spi_module(rack, address, module_type)</code></td><td>Says what the module at an address is, a <code>QraceControlSpiModuleType</code>: <code>QRACE_CONTROL_SPI_S4G</code> or <code>QRACE_CONTROL_SPI_D5A</code>.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_modules(rack, &amp;modules)</code></td><td>The modules that were added, as a <code>QraceControlSpiModules</code>: <code>count</code> of <code>modules</code>, at most <code>QRACE_CONTROL_SPI_MAX_MODULES</code>, each an <code>address</code> and a <code>module_type</code>, in the order of the addresses.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_current</code>, <code>_set_voltage</code> <code>(rack, module, dac, value)</code></td><td>Sets what a DAC outputs, in amperes or volts.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_current</code>, <code>_get_voltage</code>, <code>_get_stepsize</code> <code>(rack, module, dac, &amp;value)</code></td><td>Reads what a DAC outputs, or its step.</td></tr>
+<tr><td><code>qrace_control_spi_rack_add_couplers(rack, spi_config)</code></td><td>Adds the <a href="spi-rack.html#couplers">couplers</a> of the text of an <code>spi_config.toml</code>.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_coupler_current(rack, coupler, current)</code>, <code>qrace_control_spi_rack_get_coupler_current(rack, coupler, &amp;current)</code></td><td>Sets or reads the current of a coupler by its name, in amperes.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_span(rack, module, dac, span)</code>, <code>qrace_control_spi_rack_get_span(rack, module, dac, &amp;span)</code></td><td>Changes or reads the span of a DAC, a <code>QraceControlSpan</code>, such as <code>QRACE_CONTROL_SPAN_MAX_BI</code> or <code>QRACE_CONTROL_SPAN_4V_BI</code>.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_ramp(rack, module, dac, rate, max_step)</code>, <code>qrace_control_spi_rack_clear_ramp(rack, module, dac)</code></td><td>Makes a DAC go to a new value in steps, or at once.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_ramp(rack, module, dac, &amp;rate, &amp;max_step)</code></td><td>The ramp of a DAC; both 0 if it has none.</td></tr>
+<tr><td><code>qrace_control_spi_rack_set_dacs_zero(rack)</code></td><td>Sets every DAC of the modules that were added to 0.</td></tr>
+<tr><td><code>qrace_control_spi_rack_get_ramp_control(rack, &amp;control)</code></td><td>A handle to what <a href="spi-rack.html#stopping-a-ramp">stops the ramps</a> of a rack. Ask for it before a ramp, and use it from another thread, which the rack handle does not allow. Free it with <code>qrace_control_ramp_control_free(control)</code>; it may outlive the rack.</td></tr>
+<tr><td><code>qrace_control_ramp_control_stop(control)</code></td><td>Stops the ramp that is under way, if one is: the call that ramps returns <code>QRACE_CONTROL_STOPPED</code>.</td></tr>
+<tr><td><code>qrace_control_ramp_control_is_ramping(control, &amp;is_ramping)</code></td><td>Whether a call that ramps is under way.</td></tr>
+<tr><td><code>qrace_control_last_error_message()</code></td><td>The message of the calling thread’s last failure.</td></tr>
+<tr><td><code>qrace_control_last_error_line()</code>, <code>qrace_control_last_error_column()</code></td><td>Where in a program that failure is, or 0.</td></tr>
+<tr><td><code>qrace_control_last_error_detail()</code></td><td>What that failure <a href="errors.html">refuses a program for</a>, JSON, or null. The library owns it.</td></tr>
+<tr><td><code>qrace_control_free_string(text)</code></td><td>Frees a string the library returned.</td></tr>
+<tr><td><code>qrace_control_get_version(&amp;version)</code></td><td>The version of the library that is loaded, as <code>2027.1.9</code>, which may be another than the one a program was built with.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Status</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QRACE_CONTROL_OK</code></td><td>0</td></tr>
+<tr><td><code>QRACE_CONTROL_CONNECTION_ERROR</code></td><td>1</td></tr>
+<tr><td><code>QRACE_CONTROL_TIMEOUT</code></td><td>2</td></tr>
+<tr><td><code>QRACE_CONTROL_PROTOCOL_ERROR</code></td><td>3</td></tr>
+<tr><td><code>QRACE_CONTROL_INSTRUMENT_ERROR</code></td><td>4</td></tr>
+<tr><td><code>QRACE_CONTROL_UNSUPPORTED</code></td><td>5</td></tr>
+<tr><td><code>QRACE_CONTROL_INVALID_INPUT</code></td><td>6</td></tr>
+<tr><td><code>QRACE_CONTROL_INTERNAL_ERROR</code></td><td>7</td></tr>
+<tr><td><code>QRACE_CONTROL_STOPPED</code></td><td>8</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-twin"><a class="header" href="#the-twin">The twin</a></h2>
+<p>The <a href="twin.html">twin</a> is a library of its own, <code>qrace-twin-ffi</code>, with its own header,
+<code>crates/twin/c/include/qrace_twin.h</code>, and names, so that a test links it beside
+<code>libqrace_control_ffi</code>. Build its shared library with <code>cargo build --release -p qrace-twin-ffi</code>. It
+follows the rules above, with its own status, <code>QraceTwinStatus</code>, and its own
+<code>qrace_twin_last_error_message</code> and <code>qrace_twin_free_string</code>. The chip and the wiring are handles,
+made of values or read from text, and checked as the documents above are. A program gives and reads
+their values as structs, <code>QraceTwinChipValues</code> and <code>QraceTwinWiringValues</code>: arrays of
+<code>QraceTwinTransmon</code>, <code>QraceTwinResonator</code> and <code>QraceTwinCoupler</code>, and of <code>QraceTwinDrive</code>,
+<code>QraceTwinFeedline</code>, <code>QraceTwinFluxLine</code> and <code>QraceTwinBiasLine</code>, each with its names, and each array
+with its count. A number that may be left out is a pointer, null if it is.</p>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Function</th><th>Does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>qrace_twin_chip_new(&amp;values, &amp;chip)</code>, <code>qrace_twin_wiring_new(&amp;values, &amp;wiring)</code></td><td>Make a chip or a wiring of values, and check it as reading does. A name given twice is refused.</td></tr>
+<tr><td><code>qrace_twin_chip_get_values(chip, &amp;values)</code>, <code>qrace_twin_wiring_get_values(wiring, &amp;values)</code></td><td>The values of one, whose pointers are valid until it is freed.</td></tr>
+<tr><td><code>qrace_twin_chip_read(text, format, &amp;chip)</code>, <code>qrace_twin_wiring_read(text, format, &amp;wiring)</code></td><td>Read a chip or a wiring, JSON, YAML or TOML, and check every value it has. A value of 0 where 0 means it was left out, such as a dispersive shift or a slot, is refused.</td></tr>
+<tr><td><code>qrace_twin_chip_to_json</code>, <code>qrace_twin_wiring_to_json</code> <code>(handle, &amp;json)</code>; <code>qrace_twin_chip_free</code>, <code>qrace_twin_wiring_free</code> <code>(handle)</code></td><td>Write one as JSON, with every attribute it has; free it.</td></tr>
+<tr><td><code>qrace_twin_start(chip, wiring, options, &amp;twin)</code></td><td>Starts the digital twin of a chip, its wiring and its instruments. The chip and the wiring must fit each other. <code>options</code> is null or a <code>QraceTwinOptions</code>: <code>cluster</code> (null for <code>"cluster"</code>), <code>port</code> (0 for a free one), <code>seed</code> (null for the chip’s), <code>modules</code> and <code>module_count</code> (an array of <code>QraceTwinModule</code>, a <code>slot</code> and a <code>QraceTwinModuleType</code>), <code>idn</code> (null for the default), and <code>other_clusters</code> and <code>other_cluster_count</code> (an array of <code>QraceTwinCluster</code>, a <code>name</code>, a <code>port</code> and <code>modules</code> as above, for <a href="twin.html#several-clusters">a twin of several</a>).</td></tr>
+<tr><td><code>qrace_twin_get_addresses(twin, &amp;addresses)</code></td><td>Where it listens, as a <code>QraceTwinAddresses</code>: <code>cluster</code>, <code>HOST:PORT</code>, and <code>rack_count</code> of <code>racks</code>, each a <code>QraceTwinRack</code> of a <code>name</code> and an <code>address</code>, <code>socket://HOST:PORT</code>, and <code>other_cluster_count</code> of <code>other_clusters</code>, each a <code>name</code> and an <code>address</code>. Valid until the twin is stopped.</td></tr>
+<tr><td><code>qrace_twin_stop(twin)</code></td><td>Stops its instruments and frees the handle. Accepts null.</td></tr>
+<tr><td><code>qrace_twin_get_version(&amp;version)</code></td><td>The version of the twin’s library that is loaded, as <code>2027.1.9</code>.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrapper">
+<table>
+<thead>
+<tr><th>Status</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td><code>QRACE_TWIN_OK</code></td><td>0</td></tr>
+<tr><td><code>QRACE_TWIN_INVALID_INPUT</code></td><td>1: the chip, the wiring or an option is refused, or a pointer is null.</td></tr>
+<tr><td><code>QRACE_TWIN_LISTEN_ERROR</code></td><td>2: an instrument cannot listen.</td></tr>
+<tr><td><code>QRACE_TWIN_INTERNAL_ERROR</code></td><td>3</td></tr>
+</tbody>
+</table>
+</div>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../../control/reference/ruby.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                            </a>
+
+                            <a rel="next prefetch" href="../../control/reference/bindgen.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../../control/reference/ruby.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M41.4 233.4c-12.5 12.5-12.5 32.8 0 45.3l160 160c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L109.3 256 246.6 118.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0l-160 160z"/></svg></span>
+                    </a>
+
+                    <a rel="next prefetch" href="../../control/reference/bindgen.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z"/></svg></span>
+                    </a>
+            </nav>
+
+        </div>
+
+        <template id=fa-eye><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M288 32c-80.8 0-145.5 36.8-192.6 80.6C48.6 156 17.3 208 2.5 243.7c-3.3 7.9-3.3 16.7 0 24.6C17.3 304 48.6 356 95.4 399.4C142.5 443.2 207.2 480 288 480s145.5-36.8 192.6-80.6c46.8-43.5 78.1-95.4 93-131.1c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C433.5 68.8 368.8 32 288 32zM432 256c0 79.5-64.5 144-144 144s-144-64.5-144-144s64.5-144 144-144s144 64.5 144 144zM288 192c0 35.3-28.7 64-64 64c-11.5 0-22.3-3-31.6-8.4c-.2 2.8-.4 5.5-.4 8.4c0 53 43 96 96 96s96-43 96-96s-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6z"/></svg></span></template>
+        <template id=fa-eye-slash><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M38.8 5.1C28.4-3.1 13.3-1.2 5.1 9.2S-1.2 34.7 9.2 42.9l592 464c10.4 8.2 25.5 6.3 33.7-4.1s6.3-25.5-4.1-33.7L525.6 386.7c39.6-40.6 66.4-86.1 79.9-118.4c3.3-7.9 3.3-16.7 0-24.6c-14.9-35.7-46.2-87.7-93-131.1C465.5 68.8 400.8 32 320 32c-68.2 0-125 26.3-169.3 60.8L38.8 5.1zM223.1 149.5C248.6 126.2 282.7 112 320 112c79.5 0 144 64.5 144 144c0 24.9-6.3 48.3-17.4 68.7L408 294.5c5.2-11.8 8-24.8 8-38.5c0-53-43-96-96-96c-2.8 0-5.6 .1-8.4 .4c5.3 9.3 8.4 20.1 8.4 31.6c0 10.2-2.4 19.8-6.6 28.3l-90.3-70.8zm223.1 298L373 389.9c-16.4 6.5-34.3 10.1-53 10.1c-79.5 0-144-64.5-144-144c0-6.9 .5-13.6 1.4-20.2L83.1 161.5C60.3 191.2 44 220.8 34.5 243.7c-3.3 7.9-3.3 16.7 0 24.6c14.9 35.7 46.2 87.7 93 131.1C174.5 443.2 239.2 480 320 480c47.8 0 89.9-12.9 126.2-32.5z"/></svg></span></template>
+        <template id=fa-copy><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M502.6 70.63l-61.25-61.25C435.4 3.371 427.2 0 418.7 0H255.1c-35.35 0-64 28.66-64 64l.0195 256C192 355.4 220.7 384 256 384h192c35.2 0 64-28.8 64-64V93.25C512 84.77 508.6 76.63 502.6 70.63zM464 320c0 8.836-7.164 16-16 16H255.1c-8.838 0-16-7.164-16-16L239.1 64.13c0-8.836 7.164-16 16-16h128L384 96c0 17.67 14.33 32 32 32h47.1V320zM272 448c0 8.836-7.164 16-16 16H63.1c-8.838 0-16-7.164-16-16L47.98 192.1c0-8.836 7.164-16 16-16H160V128H63.99c-35.35 0-64 28.65-64 64l.0098 256C.002 483.3 28.66 512 64 512h192c35.2 0 64-28.8 64-64v-32h-47.1L272 448z"/></svg></span></template>
+        <template id=fa-play><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80V432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"/></svg></span></template>
+        <template id=fa-clock-rotate-left><span class=fa-svg><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 6.2.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d="M75 75L41 41C25.9 25.9 0 36.6 0 57.9V168c0 13.3 10.7 24 24 24H134.1c21.4 0 32.1-25.9 17-41l-30.8-30.8C155 85.5 203 64 256 64c106 0 192 86 192 192s-86 192-192 192c-40.8 0-78.6-12.7-109.7-34.4c-14.5-10.1-34.4-6.6-44.6 7.9s-6.6 34.4 7.9 44.6C151.2 495 201.7 512 256 512c141.4 0 256-114.6 256-256S397.4 0 256 0C185.3 0 121.3 28.7 75 75zm181 53c-13.3 0-24 10.7-24 24V256c0 6.4 2.5 12.5 7 17l72 72c9.4 9.4 24.6 9.4 33.9 0s9.4-24.6 0-33.9l-65-65V152c0-13.3-10.7-24-24-24z"/></svg></span></template>
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../../elasticlunr-ef4e11c1.min.js"></script>
+        <script src="../../mark-09e88c2c.min.js"></script>
+        <script src="../../searcher-09f2665d.js"></script>
+
+        <script src="../../clipboard-1626706a.min.js"></script>
+        <script src="../../highlight-abc7f01d.js"></script>
+        <script src="../../book-609e4cb8.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../../theme/languages-442920c5.js"></script>
+        <script src="../../theme/versions-82848103.js"></script>
+
+
+
+    </div>
+    </body>
+</html>

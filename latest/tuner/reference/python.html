@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -250,7 +250,7 @@ says.</p>
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-runner starts from.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SpiConfig</code>, <code>DeviceState</code>, <code>Limits</code></td><td>tergite-tuner’s <code>device_config.toml</code>, <code>node_config.toml</code>, <code>spi_config.toml</code> and <code>results.json</code>, and <a href="session.html#limits">how far a session may go</a>, frozen. Each is read with <code>from_toml(text)</code>, <code>from_json(text)</code>, <code>from_dict(mapping)</code> or <code>from_file(path)</code>, by its extension, and written with <code>to_dict()</code> and <code>to_json()</code>; two are equal if what they hold is, and they pickle. <code>DeviceState.to_calibration_seed()</code> gives the seed file that qrace-runner starts from.</td></tr>
 <tr><td><code>DeviceState.transmons</code>, <code>.couplers</code>, <code>.statuses</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node.</td></tr>
 <tr><td><code>Session.open(*, qubits, device_config, hardware_config, clusters, ...)</code></td><td>Opens a session. The arguments are the fields of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>: the documents above, qrace-control’s <code>HardwareConfig</code>, names, a <code>start</code> <code>DeviceState</code>, an <code>output</code> path; <code>timeout</code> is in seconds.</td></tr>
 <tr><td><code>Session.tune(target, on_progress=None)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>NodeRun</code>, by name, in the order they ran.</td></tr>

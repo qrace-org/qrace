@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -227,7 +227,7 @@ func must[T any](value T, err error) T {
 	return value
 }
 </code></pre>
-<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.8/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. With real instruments, leave the twin out
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.9/qrace-tuner/crates/tuner/tests/chips/two_transmons"><code>two_transmons</code></a>. With real instruments, leave the twin out
 and give the session the address of each cluster: <code>{"cluster0": "192.168.0.2"}</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
 <p>The package is <code>github.com/qrace-org/qrace-go/tuner</code>, in <a href="../../sdk/reference/go.html#install">the module of all components</a>. The hardware configuration, the
@@ -240,9 +240,9 @@ formats of files and the twin are those of <code>control/qblox</code>, <code>con
 <tr><th>Name</th><th>Is</th></tr>
 </thead>
 <tbody>
-<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
+<tr><td><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>SPIConfig</code>, <code>Limits</code>, <code>DeviceState</code></td><td>The documents, held by the library, which checked them as they were made: <code>ParseX(text, format)</code> and <code>ReadX(path)</code> by its extension. They cannot change; <code>JSON()</code> and <code>MarshalJSON</code> write them, and <code>DeviceState.CalibrationSeed()</code> the seed file that qrace-runner starts from. A zero value is none, which <code>Open</code> refuses where one is needed.</td></tr>
 <tr><td><code>(DeviceState).Transmons()</code>, <code>Couplers()</code>, <code>Statuses()</code></td><td>Each qubit’s and coupler’s values, and each element’s <code>Status</code> by node, <code>Calibrated</code> or <code>NotCalibrated</code>.</td></tr>
-<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>.</td></tr>
+<tr><td><code>Open(ctx, Config)</code></td><td>Opens a session. <code>Config</code>’s fields are those of <a href="c-abi.html#the-sessions-configuration">the session’s configuration</a>; <code>Timeout</code> is a <code>time.Duration</code>, and <code>Limits</code> are <a href="session.html#limits">how far the session may go</a>.</td></tr>
 <tr><td><code>(*Session).Tune(ctx, target, onProgress)</code></td><td>Runs <code>target</code> and the nodes before it: each node’s <code>*Run</code>, in the order they ran. On failure, those that ended before it.</td></tr>
 <tr><td><code>(*Session).RunNode(ctx, node)</code></td><td>Runs one node for every element.</td></tr>
 <tr><td><code>(*Session).RunNodes(ctx, nodes, onProgress)</code></td><td>Runs <code>nodes</code> in that order, for every element, whatever they depend on; one that fails a node is not run for the nodes after it. Returns as <code>Tune</code>.</td></tr>

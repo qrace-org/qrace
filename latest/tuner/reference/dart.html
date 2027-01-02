@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -229,9 +229,9 @@ Linux or macOS too. <code>dart compile exe</code> cannot, and refuses.</p>
 <h2 id="open-a-session"><a class="header" href="#open-a-session">Open a session</a></h2>
 <p><code>Session.open(qubits:, deviceConfig:, hardwareConfig:, clusters:, ...)</code> connects to each cluster, by its name in the
 hardware configuration. <code>close()</code> closes the connections.</p>
-<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read by the end
-of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with <code>fromYaml(text)</code>, and the
-others TOML, with <code>fromToml(text)</code>.</p>
+<p><code>DeviceConfig</code>, <code>NodeConfig</code>, <code>HardwareConfig</code>, <code>SpiConfig</code>, <code>Limits</code> and <code>DeviceState</code> each have <code>fromFile(path)</code>, read
+by the end of its name, <code>fromJson(text)</code> and <code>toJson()</code>. The hardware configuration also reads YAML, with
+<code>fromYaml(text)</code>, and the others TOML, with <code>fromToml(text)</code>.</p>
 <p>The other arguments may each be left out:</p>
 <div class="table-wrapper">
 <table>
@@ -245,6 +245,7 @@ others TOML, with <code>fromToml(text)</code>.</p>
 <tr><td><code>output</code></td><td>The folder to write what is measured and found to.</td></tr>
 <tr><td><code>timeout</code></td><td>How long a cluster may take to answer, and to run a program beyond how long it plays: a <code>Duration</code>, of 60 seconds if left out.</td></tr>
 <tr><td><code>dependsOn</code></td><td>The nodes that each node named here runs after, in place of its own.</td></tr>
+<tr><td><code>limits</code></td><td><a href="session.html#limits">How far the session may go</a>.</td></tr>
 </tbody>
 </table>
 </div>

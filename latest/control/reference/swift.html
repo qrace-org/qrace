@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
+            window.path_to_searchindex_js = "../../searchindex-e0ee695c.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -182,7 +182,7 @@
                     <main>
                         <h1 id="swift"><a class="header" href="#swift">Swift</a></h1>
 <p>The package compiles OpenQASM 3 programs and schedules for a Qblox cluster and runs them, sets an SPI rack and starts a
-<a href="twin.html">twin</a>. There are <a href="https://github.com/qrace-org/qrace/tree/v2027.1.8/qrace-control/bindings/swift/examples">examples</a>.</p>
+<a href="twin.html">twin</a>. There are <a href="https://github.com/qrace-org/qrace/tree/v2027.1.9/qrace-control/bindings/swift/examples">examples</a>.</p>
 <pre><code class="language-swift">import Foundation
 import QraceControl
 
@@ -202,7 +202,7 @@ if case .thresholded(let bits) = results["c[0]"]!.values {
     print(bits)  // a 0 or a 1 for each repetition
 }
 </code></pre>
-<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.8/qrace-control/crates/twin/twin/examples/data">the example chip</a>. For a cluster in the laboratory, leave out
+<p>The files are in <a href="https://github.com/qrace-org/qrace/tree/v2027.1.9/qrace-control/crates/twin/twin/examples/data">the example chip</a>. For a cluster in the laboratory, leave out
 the twin and connect to the address of the cluster: <code>Cluster.connect(to: "192.168.0.2")</code>.</p>
 <h2 id="install"><a class="header" href="#install">Install</a></h2>
 <p><a href="../../installing.html#swift">Installing</a> has the <code>Package.swift</code> of a program that uses it. The product is <code>QraceControl</code>.</p>
