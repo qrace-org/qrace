@@ -25,12 +25,14 @@ use crate::config::SessionConfig;
 use crate::device_file;
 use crate::nodes::Node;
 
+use super::limits::{Usage, check_program};
 use super::sweeps::{Sweeps, get_point_count};
 
-/// A program compiled, and how long it plays on the instruments.
+/// A program compiled, how long it plays on the instruments, and what it comes to where there are limits.
 pub(super) struct Program {
     pub(super) instructions: CompiledInstructions,
     pub(super) duration: Duration,
+    pub(super) usage: Usage,
 }
 
 /// Compiles a node's program for the `sweeps` of one run, with the run's device file and its `extra` inputs.
@@ -44,9 +46,14 @@ pub(super) fn compile(
 ) -> Result<Program, Error> {
     let options = get_conversion_options(node, sweeps, extra, device_file)?;
     let timed = get_timed_schedule(node.program, &options, repetitions)?;
+    let usage = match &config.limits {
+        Some(limits) => check_program(limits, &timed, get_shot_duration(&timed))?,
+        None => Usage::default(),
+    };
     let instructions = get_instructions(&timed, config)?;
     Ok(Program {
         instructions,
+        usage,
         duration: get_play_time(&timed),
     })
 }
@@ -128,14 +135,20 @@ fn get_instructions(
     Ok(instructions)
 }
 
-/// How long a timed schedule plays: its repetitions, each to the end of its last operation.
+/// How long a timed schedule plays: its repetitions, one after the other.
 fn get_play_time(timed: &TimedSchedule) -> Duration {
+    let duration = get_shot_duration(timed) * f64::from(timed.repetitions);
+    Duration::from_secs_f64(duration.max(0.0))
+}
+
+/// How long a repetition of a timed schedule lasts, in seconds: to the end of its last operation.
+fn get_shot_duration(timed: &TimedSchedule) -> f64 {
     let mut repetition: f64 = 0.0;
     for operation in &timed.operations {
         let end = operation.time + get_duration(&operation.operation);
         repetition = repetition.max(end);
     }
-    Duration::from_secs_f64((repetition * f64::from(timed.repetitions)).max(0.0))
+    repetition
 }
 
 #[cfg(test)]

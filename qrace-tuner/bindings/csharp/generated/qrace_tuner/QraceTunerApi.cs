@@ -251,6 +251,30 @@ public static unsafe class QraceTunerApi
     }
 
     /// <summary>
+    /// Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+    /// configuration. Free them with `qrace_tuner_limits_free`.
+    /// </summary>
+    public static QraceTunerLimits LimitsRead(string? text, QraceControlFormat format)
+    {
+        using var arena = new Arena();
+        nint limitsNative = default;
+        Check(Native.qrace_tuner_limits_read(arena.Text(text), (int)Arena.Checked(format), &limitsNative));
+        return new QraceTunerLimits(limitsNative);
+    }
+
+    /// <summary>
+    /// Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+    /// </summary>
+    public static string? LimitsToJson(QraceTunerLimits? limits)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(limits);
+        byte* jsonNative = null;
+        Check(Native.qrace_tuner_limits_to_json(uses.GetPointer(limits), &jsonNative));
+        return TakeText(jsonNative);
+    }
+
+    /// <summary>
     /// Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
     /// configuration. Free it with `qrace_tuner_node_config_free`.
     /// </summary>
@@ -411,6 +435,16 @@ public static unsafe class QraceTunerApi
         var couplersNative = arena.Texts(couplers);
         var couplerCountNative = Arena.Length("coupler_count", couplers.Length);
         Check(Native.qrace_tuner_session_config_set_couplers(uses.GetPointer(config), couplersNative, couplerCountNative));
+    }
+
+    /// <summary>
+    /// Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+    /// </summary>
+    public static void SessionConfigSetLimits(QraceTunerSessionConfig? config, QraceTunerLimits? limits)
+    {
+        using var arena = new Arena();
+        using var uses = new HandleUses(config, limits);
+        Check(Native.qrace_tuner_session_config_set_limits(uses.GetPointer(config), uses.GetPointer(limits)));
     }
 
     /// <summary>

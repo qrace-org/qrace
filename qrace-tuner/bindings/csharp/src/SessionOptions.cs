@@ -58,6 +58,9 @@ public sealed record SessionOptions
     public IReadOnlyDictionary<string, IReadOnlyList<string>> DependsOn { get; init; } =
         new Dictionary<string, IReadOnlyList<string>>();
 
+    /// <summary>How far the session may go. Nothing is held back without them.</summary>
+    public Limits? Limits { get; init; }
+
     /// <summary>Gives the options as the library takes them.</summary>
     internal QraceTunerSessionConfig Write()
     {
@@ -76,6 +79,10 @@ public sealed record SessionOptions
         if (Output is not null)
         {
             QraceTunerApi.SessionConfigSetOutput(config, Arguments.CheckText(Output, nameof(Output)));
+        }
+        if (Limits is not null)
+        {
+            QraceTunerApi.SessionConfigSetLimits(config, Limits.Handle);
         }
         return config;
     }

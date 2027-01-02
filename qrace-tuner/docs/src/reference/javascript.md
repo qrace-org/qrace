@@ -50,9 +50,9 @@ It is built for Linux (x86_64 or arm64) and macOS (arm64).
 `Session.open(options)` connects to each cluster, and gives a promise of a `Session`. `close()` closes the connections,
 and so does the end of a block that declares the session with `using`, where the language has it.
 
-`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig` and `DeviceState` each have `fromFile(path)`, read by the
-end of its name, `fromJson(text)` and `toJson()`. The hardware configuration also reads YAML, with `fromYaml(text)`, and
-the others TOML, with `fromToml(text)`.
+`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig`, `Limits` and `DeviceState` each have `fromFile(path)`, read
+by the end of its name, `fromJson(text)` and `toJson()`. The hardware configuration also reads YAML, with
+`fromYaml(text)`, and the others TOML, with `fromToml(text)`.
 
 | Option | What it is |
 | --- | --- |
@@ -70,6 +70,7 @@ The others may each be left out:
 | `output` | The folder to write what is measured and found to. |
 | `timeout` | How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out. |
 | `dependsOn` | The nodes that each node named here runs after, in place of its own. |
+| `limits` | [How far the session may go](session.md#limits). |
 
 A `timeout` of more than 49 days is refused.
 

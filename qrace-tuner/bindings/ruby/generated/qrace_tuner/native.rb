@@ -175,6 +175,24 @@ module QraceTunerLayer
       Fiddle::TYPE_VOIDP
     )
 
+    LIMITS_FREE = Fiddle::Function.new(
+      LIBRARY['qrace_tuner_limits_free'],
+      [Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_VOID
+    )
+
+    LIMITS_READ = Fiddle::Function.new(
+      LIBRARY['qrace_tuner_limits_read'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_INT, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
+    LIMITS_TO_JSON = Fiddle::Function.new(
+      LIBRARY['qrace_tuner_limits_to_json'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
+      Fiddle::TYPE_INT
+    )
+
     NODE_CONFIG_FREE = Fiddle::Function.new(
       LIBRARY['qrace_tuner_node_config_free'],
       [Fiddle::TYPE_VOIDP],
@@ -268,6 +286,12 @@ module QraceTunerLayer
     SESSION_CONFIG_SET_COUPLERS = Fiddle::Function.new(
       LIBRARY['qrace_tuner_session_config_set_couplers'],
       [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_SIZE_T],
+      Fiddle::TYPE_INT
+    )
+
+    SESSION_CONFIG_SET_LIMITS = Fiddle::Function.new(
+      LIBRARY['qrace_tuner_session_config_set_limits'],
+      [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP],
       Fiddle::TYPE_INT
     )
 

@@ -49,6 +49,11 @@ qrace_tuner_hardware_config_free <- function(handle) {
 }
 
 # Frees it now, and not once R finds that nothing holds it. A second time does nothing.
+qrace_tuner_limits_free <- function(handle) {
+  invisible(.Call(C_qrace_tuner_limits_free, handle))
+}
+
+# Frees it now, and not once R finds that nothing holds it. A second time does nothing.
 qrace_tuner_node_config_free <- function(handle) {
   invisible(.Call(C_qrace_tuner_node_config_free, handle))
 }
@@ -180,6 +185,17 @@ qrace_tuner_hardware_config_to_json <- function(config) {
   qrace_tuner_check(.Call(C_qrace_tuner_hardware_config_to_json, config))
 }
 
+# Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+# configuration. Free them with `qrace_tuner_limits_free`.
+qrace_tuner_limits_read <- function(text, format) {
+  qrace_tuner_check(.Call(C_qrace_tuner_limits_read, text, format))
+}
+
+# Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+qrace_tuner_limits_to_json <- function(limits) {
+  qrace_tuner_check(.Call(C_qrace_tuner_limits_to_json, limits))
+}
+
 # Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
 # configuration. Free it with `qrace_tuner_node_config_free`.
 qrace_tuner_node_config_read <- function(text, format) {
@@ -251,6 +267,11 @@ qrace_tuner_session_config_new <- function(qubits, device_config, hardware_confi
 # Sets the couplers to tune, each of two of the qubits. They need `qrace_tuner_session_config_set_spi`.
 qrace_tuner_session_config_set_couplers <- function(config, couplers) {
   qrace_tuner_check(.Call(C_qrace_tuner_session_config_set_couplers, config, couplers))
+}
+
+# Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+qrace_tuner_session_config_set_limits <- function(config, limits) {
+  qrace_tuner_check(.Call(C_qrace_tuner_session_config_set_limits, config, limits))
 }
 
 # Sets how each node is run, in place of the defaults.

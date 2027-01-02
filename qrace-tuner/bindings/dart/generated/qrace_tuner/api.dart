@@ -389,6 +389,43 @@ String? _hardwareConfigToJson(int configAddress) {
   }
 }
 
+/// Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+/// configuration. Free them with `qrace_tuner_limits_free`.
+Limits limitsRead(String? text, QraceControlFormat format) {
+  return Limits(runNow([], () => _limitsRead(text, format)));
+}
+
+int _limitsRead(String? text, QraceControlFormat format) {
+  final arena = Arena();
+  try {
+    final textNative = arena.copyText(text);
+    final formatNative = format.value;
+    final limitsNative = arena<Pointer<Void>>();
+    check(native.limitsRead(textNative, formatNative, limitsNative));
+    return limitsNative.value.address;
+  } finally {
+    arena.freeAll();
+  }
+}
+
+/// Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+String? limitsToJson(Limits? limits) {
+  final limitsAddress = getAddress(limits);
+  return runNow([limits], () => _limitsToJson(limitsAddress));
+}
+
+String? _limitsToJson(int limitsAddress) {
+  final arena = Arena();
+  try {
+    final limitsNative = Pointer<Void>.fromAddress(limitsAddress);
+    final jsonNative = arena<Pointer<Char>>();
+    check(native.limitsToJson(limitsNative, jsonNative));
+    return takeText(jsonNative.value);
+  } finally {
+    arena.freeAll();
+  }
+}
+
 /// Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
 /// configuration. Free it with `qrace_tuner_node_config_free`.
 NodeConfig nodeConfigRead(String? text, QraceControlFormat format) {
@@ -641,6 +678,19 @@ void _sessionConfigSetCouplers(int configAddress, List<String?> couplers) {
   } finally {
     arena.freeAll();
   }
+}
+
+/// Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+void sessionConfigSetLimits(SessionConfig? config, Limits? limits) {
+  final configAddress = getAddress(config);
+  final limitsAddress = getAddress(limits);
+  return runNow([config, limits], () => _sessionConfigSetLimits(configAddress, limitsAddress));
+}
+
+void _sessionConfigSetLimits(int configAddress, int limitsAddress) {
+  final configNative = Pointer<Void>.fromAddress(configAddress);
+  final limitsNative = Pointer<Void>.fromAddress(limitsAddress);
+  check(native.sessionConfigSetLimits(configNative, limitsNative));
 }
 
 /// Sets how each node is run, in place of the defaults.

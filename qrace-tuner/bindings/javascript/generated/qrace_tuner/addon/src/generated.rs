@@ -826,6 +826,9 @@ mod library {
         pub fn qrace_tuner_hardware_config_read(text: *const c_char, format: i32, config: *mut *mut c_void) -> i32;
         pub fn qrace_tuner_hardware_config_to_json(config: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn qrace_tuner_last_error_message() -> *const c_char;
+        pub fn qrace_tuner_limits_free(limits: *mut c_void);
+        pub fn qrace_tuner_limits_read(text: *const c_char, format: i32, limits: *mut *mut c_void) -> i32;
+        pub fn qrace_tuner_limits_to_json(limits: *mut c_void, json: *mut *mut c_char) -> i32;
         pub fn qrace_tuner_node_config_free(config: *mut c_void);
         pub fn qrace_tuner_node_config_read(text: *const c_char, format: i32, config: *mut *mut c_void) -> i32;
         pub fn qrace_tuner_node_config_to_json(config: *mut c_void, json: *mut *mut c_char) -> i32;
@@ -842,6 +845,7 @@ mod library {
         pub fn qrace_tuner_session_config_free(config: *mut c_void);
         pub fn qrace_tuner_session_config_new(qubits: *const *const c_char, qubit_count: usize, device_config: *mut c_void, hardware_config: *mut c_void, config: *mut *mut c_void) -> i32;
         pub fn qrace_tuner_session_config_set_couplers(config: *mut c_void, couplers: *const *const c_char, coupler_count: usize) -> i32;
+        pub fn qrace_tuner_session_config_set_limits(config: *mut c_void, limits: *mut c_void) -> i32;
         pub fn qrace_tuner_session_config_set_node_config(config: *mut c_void, node_config: *mut c_void) -> i32;
         pub fn qrace_tuner_session_config_set_output(config: *mut c_void, output: *const c_char) -> i32;
         pub fn qrace_tuner_session_config_set_spi(config: *mut c_void, spi_config: *mut c_void, spi_port: *const c_char) -> i32;
@@ -1496,6 +1500,41 @@ fn call_qrace_tuner_hardware_config_to_json(config: Option<Arc<Handle>>, is_wait
     Ok(json_read)
 }
 
+#[napi(js_name = "qraceTunerLimitsRead")]
+pub fn qrace_tuner_limits_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
+    call_qrace_tuner_limits_read(text, format)
+}
+
+fn call_qrace_tuner_limits_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
+    let arena = &mut Arena::default();
+    let text_native = arena.text(&text)?;
+    let format_native = check_enum("QraceControlFormat", &QRACE_CONTROL_FORMAT_VALUES, format)?;
+    let mut limits_native: *mut c_void = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_tuner_limits_read(text_native, format_native, &mut limits_native) };
+    check(status)?;
+    let limits_read = make_handle(limits_native, library::qrace_tuner_limits_free, "QraceTunerLimits", true, None);
+    Ok(limits_read)
+}
+
+#[napi(js_name = "qraceTunerLimitsToJson")]
+pub fn qrace_tuner_limits_to_json(limits: Option<&NativeHandle>) -> Result<Option<String>> {
+    let limits = share(limits);
+    call_qrace_tuner_limits_to_json(limits, false)
+}
+
+fn call_qrace_tuner_limits_to_json(limits: Option<Arc<Handle>>, is_waiting: bool) -> Result<Option<String>> {
+    let holds = Holds::new(&[(&limits, "QraceTunerLimits")], is_waiting)?;
+    let limits_native = holds.get_pointer(&limits);
+    let mut json_native: *mut c_char = ptr::null_mut();
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_tuner_limits_to_json(limits_native, &mut json_native) };
+    check(status)?;
+    // SAFETY: the library wrote this, so its pointers are null or to what it says they are.
+    let json_read = unsafe { take_text(json_native) };
+    Ok(json_read)
+}
+
 #[napi(js_name = "qraceTunerNodeConfigRead")]
 pub fn qrace_tuner_node_config_read(text: Option<String>, format: f64) -> Result<NativeHandle> {
     call_qrace_tuner_node_config_read(text, format)
@@ -1743,6 +1782,23 @@ fn call_qrace_tuner_session_config_set_couplers(config: Option<Arc<Handle>>, cou
     let coupler_count_native = get_length("coupler_count", &[couplers.len()])?;
     // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
     let status = unsafe { library::qrace_tuner_session_config_set_couplers(config_native, couplers_native, coupler_count_native) };
+    check(status)?;
+    Ok(())
+}
+
+#[napi(js_name = "qraceTunerSessionConfigSetLimits")]
+pub fn qrace_tuner_session_config_set_limits(config: Option<&NativeHandle>, limits: Option<&NativeHandle>) -> Result<()> {
+    let config = share(config);
+    let limits = share(limits);
+    call_qrace_tuner_session_config_set_limits(config, limits, false)
+}
+
+fn call_qrace_tuner_session_config_set_limits(config: Option<Arc<Handle>>, limits: Option<Arc<Handle>>, is_waiting: bool) -> Result<()> {
+    let holds = Holds::new(&[(&config, "QraceTunerSessionConfig"), (&limits, "QraceTunerLimits")], is_waiting)?;
+    let config_native = holds.get_pointer(&config);
+    let limits_native = holds.get_pointer(&limits);
+    // SAFETY: each pointer is null or to what lives until the call returns, as the library asks.
+    let status = unsafe { library::qrace_tuner_session_config_set_limits(config_native, limits_native) };
     check(status)?;
     Ok(())
 }

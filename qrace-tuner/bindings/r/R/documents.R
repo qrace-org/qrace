@@ -46,6 +46,15 @@ parse_spi_config <- function(text, format = "json") {
   new_object("spi_config", qrace_tuner_spi_config_read(text, format))
 }
 
+read_limits <- function(file) {
+  document <- read_document(file)
+  parse_limits(document$text, document$format)
+}
+
+parse_limits <- function(text, format = "json") {
+  new_object("limits", qrace_tuner_limits_read(text, format))
+}
+
 read_device_state <- function(file) {
   document <- read_document(file)
   parse_device_state(document$text, document$format)
@@ -73,6 +82,10 @@ to_json.tuner_hardware_config <- function(x) {
 
 to_json.tuner_spi_config <- function(x) {
   qrace_tuner_spi_config_to_json(x$handle)
+}
+
+to_json.tuner_limits <- function(x) {
+  qrace_tuner_limits_to_json(x$handle)
 }
 
 to_json.tuner_device_state <- function(x) {

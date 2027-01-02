@@ -46,6 +46,8 @@ struct SessionOptions {
     std::chrono::milliseconds timeout = std::chrono::seconds(60);
     /// The nodes that each node named here runs after, in place of its own.
     std::map<std::string, std::vector<std::string>> depends_on;
+    /// How far the session may go. Nothing is held back without them.
+    std::optional<Limits> limits;
 };
 
 /// A node of a tune that starts, or that has run.
@@ -95,6 +97,9 @@ inline generated::SessionConfig make_session_config(
     generated::session_config_set_timeout(config, static_cast<std::uint64_t>(options.timeout.count()));
     for (const auto& [node, nodes] : options.depends_on) {
         generated::session_config_add_dependency(config, node, give_texts(nodes));
+    }
+    if (options.limits) {
+        generated::session_config_set_limits(config, options.limits->handle());
     }
     return config;
 }

@@ -82,6 +82,7 @@ impl Session {
             Some((_, currents)) => currents.len(),
             None => 1,
         };
+        self.add_usage(prepared, steps)?;
         for step in 0..steps {
             self.set_biases(biases, step)?;
             for program in &prepared.compiled {

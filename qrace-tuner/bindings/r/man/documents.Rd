@@ -20,6 +20,8 @@
 \alias{parse_hardware_config}
 \alias{read_spi_config}
 \alias{parse_spi_config}
+\alias{read_limits}
+\alias{parse_limits}
 \alias{read_device_state}
 \alias{parse_device_state}
 \alias{to_calibration_seed}
@@ -27,7 +29,7 @@
 \title{Read and write what a session is opened with}
 \description{
   Reads what is known of the chip before it is tuned, how nodes are run, how the qubits are wired to the clusters, how
-  the couplers are wired to the SPI rack, and what an earlier session found.
+  the couplers are wired to the SPI rack, how far the session may go, and what an earlier session found.
 }
 \usage{
 read_device_config(file)
@@ -41,6 +43,9 @@ parse_hardware_config(text, format = "json")
 
 read_spi_config(file)
 parse_spi_config(text, format = "json")
+
+read_limits(file)
+parse_limits(text, format = "json")
 
 read_device_state(file)
 parse_device_state(text, format = "json")

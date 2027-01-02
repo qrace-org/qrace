@@ -101,6 +101,22 @@ public sealed class QraceTunerHardwareConfig : QraceTunerHandle
 }
 
 /// <summary>
+/// How far a session may go, checked.
+/// </summary>
+public sealed class QraceTunerLimits : QraceTunerHandle
+{
+    internal QraceTunerLimits(nint pointer)
+        : base(pointer, isShared: true)
+    {
+    }
+
+    private protected override void Free(nint pointer)
+    {
+        Native.qrace_tuner_limits_free(pointer);
+    }
+}
+
+/// <summary>
 /// tergite-tuner's `node_config.toml`, checked.
 /// </summary>
 public sealed class QraceTunerNodeConfig : QraceTunerHandle

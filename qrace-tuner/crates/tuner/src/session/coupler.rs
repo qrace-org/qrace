@@ -21,8 +21,9 @@ use crate::nodes::{Node, Search, Strategy};
 use crate::state::{Record, get_value};
 
 use super::datasets::{DatasetElement, get_coupler_dataset};
+use super::limits::{Grid, check_current};
 use super::node::analyse_elements;
-use super::search::get_every;
+use super::search::{get_every, get_round_records, get_used_search};
 use super::stop::lock;
 use super::{NodeRun, SIDES, Session};
 
@@ -83,6 +84,7 @@ impl Session {
         for round in &rounds {
             check_round(&plans, round)?;
         }
+        self.check_rounds(node, &plans, &rounds, search)?;
         let (parts, device_file) = self.measure_rounds(node, &plans, &rounds, search)?;
         let run = analyse_couplers(node, couplers, parts);
         Ok((run, device_file))
@@ -131,6 +133,9 @@ impl Session {
         let currents = get_currents(coupler, &record)?;
         let dac = self.get_dac(coupler)?;
         check_currents(coupler, &currents, dac)?;
+        for current in &currents {
+            check_current(self.config.limits.as_ref(), coupler, *current)?;
+        }
         let (stride, strategy) = match search {
             Some(search) => (
                 get_points(&record, coupler, STRIDE, 1.0, search.stride as f64)?,
@@ -179,6 +184,44 @@ impl Session {
             plan.roles.contains(qubit)
                 || (plan.roles.iter()).any(|own| self.are_apart(own, qubit, limits))
         })
+    }
+
+    /// That what the rounds measure is within the limits: of a search, every point that it may choose.
+    fn check_rounds(
+        &mut self,
+        node: &Node,
+        plans: &[Plan],
+        rounds: &[Vec<usize>],
+        search: Option<Search>,
+    ) -> Result<(), Error> {
+        let mut grids = Vec::new();
+        let mut is_searched = false;
+        for round in rounds {
+            let plans: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
+            is_searched |= get_used_search(node, &plans, search).is_some();
+            let couplers = plans.iter();
+            grids.push(Grid {
+                records: get_round_records(self, node, &plans)?,
+                couplers: couplers
+                    .map(|plan| (plan.coupler.clone(), plan.record.clone()))
+                    .collect(),
+                currents: plans[0].currents.len(),
+            });
+        }
+        self.check_grids(node, &grids, is_searched)?;
+        self.check_found_currents(plans)
+    }
+
+    /// That each coupler is within the limits now, as it is put back where it was once it is measured.
+    fn check_found_currents(&mut self, plans: &[Plan]) -> Result<(), Error> {
+        if self.config.limits.is_none() {
+            return Ok(());
+        }
+        let currents = self.read_currents(&plans.iter().collect::<Vec<&Plan>>())?;
+        for (plan, current) in plans.iter().zip(currents) {
+            check_current(self.config.limits.as_ref(), &plan.coupler, current)?;
+        }
+        Ok(())
     }
 
     /// Measures each round, and gives the couplers' parts of the dataset and the first run's device file.

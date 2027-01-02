@@ -212,6 +212,40 @@ Future<void> main() async {
     await getThrown<ArgumentError>(() => openSession('127.0.0.1:1', timeout: Duration.zero));
   });
 
+  await test('a program and a current beyond a limit fail before they are played or set', () async {
+    final twin = await startTwin();
+    Future<NodeRun> runLimited(String limit, String lower, String node) async {
+      final session = await openSession(
+        twin.clusterAddress,
+        qubits: ['q06', 'q07'],
+        couplers: ['q06_q07'],
+        spiConfig: SpiConfig.fromFile('spi_config.toml'),
+        spiPort: twin.rackAddresses['spi'],
+        limits: Limits.fromToml(File('limits.toml').readAsStringSync().replaceFirst(limit, lower)),
+      );
+      try {
+        return await session.runNode(node);
+      } finally {
+        await session.close();
+      }
+    }
+
+    final within = await runLimited('readout = 1.0', 'readout = 1.0', _resonator);
+    final program = await getThrown<TunerException>(
+      () => runLimited('readout = 1.0', 'readout = 0.01', _resonator),
+    );
+    final current = await getThrown<TunerException>(
+      () => runLimited('max_current = 3e-3', 'max_current = 1e-6', 'resonator_spectroscopy_vs_current'),
+    );
+
+    expect(within.failures.isEmpty);
+    expectSame(program.kind, ErrorKind.invalidInput);
+    expect(program.message.contains('max_amplitude'), program);
+    expectSame(current.kind, ErrorKind.invalidInput);
+    expect(current.message.contains('max_current'), current);
+    await twin.stop();
+  });
+
   await test('a CZ is tuned, and the seed file of the backend holds it', () async {
     final twin = await startTwin();
     final session = await openSession(

@@ -90,6 +90,18 @@ module Qrace::Tuner
     def to_json(*) = QraceTunerLayer.spi_config_to_json(handle)
   end
 
+  # How far a session may go. What is beyond a limit fails its node before it is played or set.
+  class Limits < Document
+    # Reads the text of TOML.
+    def self.from_toml(text) = new(read(text, :toml))
+
+    def self.read(text, format) = QraceTunerLayer.limits_read(text, format)
+    private_class_method :read
+
+    # Gives the limits as the text of JSON.
+    def to_json(*) = QraceTunerLayer.limits_to_json(handle)
+  end
+
   # What the nodes found of each qubit and coupler, and which of them it is calibrated for: tergite-tuner's
   # `results.json`.
   class DeviceState < Document

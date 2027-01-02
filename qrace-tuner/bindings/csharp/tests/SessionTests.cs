@@ -291,6 +291,30 @@ public class SessionTests
     }
 
     [Fact]
+    public void A_program_and_a_current_beyond_a_limit_fail_before_they_are_played_or_set()
+    {
+        using var chip = new TwoTransmons();
+        NodeRun RunLimited(string limit, string lower, string node)
+        {
+            var text = File.ReadAllText(TwoTransmons.GetPath("limits.toml"));
+            using var limits = Limits.FromToml(text.Replace(limit, lower, StringComparison.Ordinal));
+            using var session = chip.OpenCouplerSession(limits);
+            return session.RunNode(node);
+        }
+
+        var within = RunLimited("readout = 1.0", "readout = 1.0", Resonator);
+        var program = Assert.Throws<TunerException>(() => RunLimited("readout = 1.0", "readout = 0.01", Resonator));
+        var current = Assert.Throws<TunerException>(
+            () => RunLimited("max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current"));
+
+        Assert.Empty(within.Failures);
+        Assert.Equal(ErrorKind.InvalidInput, program.Kind);
+        Assert.Contains("max_amplitude", program.Message, StringComparison.Ordinal);
+        Assert.Equal(ErrorKind.InvalidInput, current.Kind);
+        Assert.Contains("max_current", current.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void A_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it()
     {
         using var chip = new TwoTransmons();

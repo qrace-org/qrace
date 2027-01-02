@@ -78,7 +78,7 @@ says.
 
 | Name | Is |
 | --- | --- |
-| `DeviceConfig`, `NodeConfig`, `SpiConfig`, `DeviceState` | tergite-tuner's `device_config.toml`, `node_config.toml`, `spi_config.toml` and `results.json`, frozen. Each is read with `from_toml(text)`, `from_json(text)`, `from_dict(mapping)` or `from_file(path)`, by its extension, and written with `to_dict()` and `to_json()`; two are equal if what they hold is, and they pickle. `DeviceState.to_calibration_seed()` gives the seed file that qrace-runner starts from. |
+| `DeviceConfig`, `NodeConfig`, `SpiConfig`, `DeviceState`, `Limits` | tergite-tuner's `device_config.toml`, `node_config.toml`, `spi_config.toml` and `results.json`, and [how far a session may go](session.md#limits), frozen. Each is read with `from_toml(text)`, `from_json(text)`, `from_dict(mapping)` or `from_file(path)`, by its extension, and written with `to_dict()` and `to_json()`; two are equal if what they hold is, and they pickle. `DeviceState.to_calibration_seed()` gives the seed file that qrace-runner starts from. |
 | `DeviceState.transmons`, `.couplers`, `.statuses` | Each qubit's and coupler's values, and each element's `Status` by node. |
 | `Session.open(*, qubits, device_config, hardware_config, clusters, ...)` | Opens a session. The arguments are the fields of [the session's configuration](c-abi.md#the-sessions-configuration): the documents above, qrace-control's `HardwareConfig`, names, a `start` `DeviceState`, an `output` path; `timeout` is in seconds. |
 | `Session.tune(target, on_progress=None)` | Runs `target` and the nodes before it: each node's `NodeRun`, by name, in the order they ran. |

@@ -235,6 +235,38 @@ struct SessionTests {
         #expect(withoutTime.kind == .invalidInput)
     }
 
+    @Test("A program and a current beyond a limit fail before they are played or set")
+    func refusesBeyondLimits() async throws {
+        let twin = try TwoTransmons.startTwin()
+        defer { twin.stop() }
+        let text = try String(contentsOfFile: "limits.toml", encoding: .utf8)
+        func runLimited(_ limit: String, _ lower: String, _ node: String) async throws -> NodeRun {
+            let session = try await TwoTransmons.openSession(
+                twin.clusterAddress,
+                qubits: ["q06", "q07"],
+                couplers: ["q06_q07"],
+                spiConfig: SpiConfig(contentsOfFile: "spi_config.toml"),
+                spiPort: twin.rackAddresses["spi"],
+                limits: Limits(toml: text.replacingOccurrences(of: limit, with: lower))
+            )
+            defer { session.close() }
+            return try await session.runNode(node)
+        }
+
+        let within = try await runLimited("readout = 1.0", "readout = 1.0", resonator)
+        let program = try await getError { _ = try await runLimited("readout = 1.0", "readout = 0.01", resonator) }
+        let current = try await getError {
+            _ = try await runLimited(
+                "max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current")
+        }
+
+        #expect(within.failures.isEmpty)
+        #expect(program.kind == .invalidInput)
+        #expect(program.message.contains("max_amplitude"))
+        #expect(current.kind == .invalidInput)
+        #expect(current.message.contains("max_current"))
+    }
+
     @Test("A CZ is tuned, and the seed file of the backend holds it")
     func tunesCZ() async throws {
         let twin = try TwoTransmons.startTwin()

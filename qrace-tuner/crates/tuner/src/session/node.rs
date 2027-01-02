@@ -23,6 +23,7 @@ use crate::state::{DeviceState, ERROR_SUFFIX, Record, Status, remove_value, set_
 use crate::{Error, Fit, Fits};
 
 use super::datasets::{DatasetElement, get_dataset};
+use super::limits::{Usage, check_current};
 use super::output::{check_node_folder, create_output};
 use super::sweeps::Sweeps;
 use super::{NodeRun, PARKING_CURRENT, Session, get_parking_current};
@@ -47,6 +48,7 @@ impl Session {
         elements: &[String],
     ) -> Result<NodeRun, Error> {
         self.check_output(node)?;
+        self.usage = Usage::default();
         let (run, device_file) = self.measure_node(node, elements)?;
         let mut state = self.state.clone();
         store(&mut state, node, &run);
@@ -145,6 +147,7 @@ impl Session {
                     node.name, dac.max_current
                 )));
             }
+            check_current(self.config.limits.as_ref(), coupler, *current)?;
         }
         Ok(())
     }

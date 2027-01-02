@@ -58,3 +58,4 @@ Each of the ten languages does all of the following, and a test in each language
 - Run chosen steps in a chosen order
 - Go on from what an earlier session found
 - Analyse a recorded dataset without an instrument
+- Hold a session to limits: a program or a current beyond one is not played or set

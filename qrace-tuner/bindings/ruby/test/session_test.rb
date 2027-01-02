@@ -170,4 +170,31 @@ class SessionTest < Minitest::Test
       assert_match(/full_name = "q06_q07"[^\[]*cz_pulse_duration_constant = /, session.device_state.to_calibration_seed)
     end
   end
+
+  def test_a_program_and_a_current_beyond_a_limit_fail_before_they_are_played_or_set
+    within = run_limited('readout = 1.0', 'readout = 1.0', RESONATOR)
+    program = assert_raises(Qrace::Tuner::Error) { run_limited('readout = 1.0', 'readout = 0.01', RESONATOR) }
+    current = assert_raises(Qrace::Tuner::Error) do
+      run_limited('max_current = 3e-3', 'max_current = 1e-6', 'resonator_spectroscopy_vs_current')
+    end
+
+    assert_empty within.failures
+    assert_equal :invalid_input, program.kind
+    assert_includes program.message, 'max_amplitude'
+    assert_equal :invalid_input, current.kind
+    assert_includes current.message, 'max_current'
+  end
+
+  private
+
+  # Runs a node on the chip's limits, with one of them replaced by a lower one.
+  def run_limited(limit, lower, node)
+    options = {
+      couplers: ['q06_q07'],
+      spi_config: Qrace::Tuner::SpiConfig.from_file('spi_config.toml'),
+      spi_port: ->(twin) { twin.rack_addresses.fetch('spi') },
+      limits: Qrace::Tuner::Limits.from_toml(File.read('limits.toml').sub(limit, lower)),
+    }
+    TwoTransmons.open_session(qubits: %w[q06 q07], **options) { |session| session.run_node(node) }
+  end
 end

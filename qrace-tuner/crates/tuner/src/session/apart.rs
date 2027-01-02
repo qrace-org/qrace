@@ -20,6 +20,7 @@ use crate::config::ALL;
 use crate::nodes::Node;
 use crate::state::{DeviceState, Record, get_number, get_value};
 
+use super::limits::Grid;
 use super::measure::Measured;
 use super::sweeps::Sweeps;
 use super::{ROLES, Session};
@@ -49,12 +50,12 @@ impl Session {
     ) -> Result<Measured, Error> {
         let limits = self.get_apart(node)?;
         let groups = self.get_groups(records, limits);
+        self.check_groups(node, records, &groups)?;
         // What was measured of each qubit, at its place in `records`: `None` until its group has run.
         let mut gathered: Vec<Option<(Sweeps, Vec<Complex64>)>> = vec![None; records.len()];
         let mut device_file = None;
         for group in &groups {
-            let part: Vec<(String, Record)> =
-                group.iter().map(|index| records[*index].clone()).collect();
+            let part = get_part(records, group);
             let measured = self.measure(node, &part, &[], &[], None)?;
             device_file.get_or_insert(measured.device_file);
             for ((index, sweeps), values) in group.iter().zip(measured.sweeps).zip(measured.values)
@@ -64,6 +65,24 @@ impl Session {
         }
         let device_file = device_file.expect("a node has a qubit");
         Ok(join_groups(gathered, device_file))
+    }
+
+    /// That what the groups measure, one after the other, is within the limits.
+    fn check_groups(
+        &mut self,
+        node: &Node,
+        records: &[(String, Record)],
+        groups: &[Vec<usize>],
+    ) -> Result<(), Error> {
+        let mut grids = Vec::new();
+        for group in groups {
+            grids.push(Grid {
+                records: get_part(records, group),
+                couplers: Vec::new(),
+                currents: 1,
+            });
+        }
+        self.check_grids(node, &grids, false)
     }
 
     /// The node's `max_zz` and `min_detuning`, from its all section.
@@ -95,6 +114,11 @@ impl Session {
         }
         groups
     }
+}
+
+/// The records at the places of `group`.
+fn get_part(records: &[(String, Record)], group: &[usize]) -> Vec<(String, Record)> {
+    group.iter().map(|index| records[*index].clone()).collect()
 }
 
 /// What the groups measured, as one measurement in the qubits' order.

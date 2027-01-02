@@ -361,6 +361,42 @@ final class Native {
         }
     }
 
+    private static final MethodHandle qrace_tuner_limits_free_handle = find("qrace_tuner_limits_free", FunctionDescriptor.ofVoid(ADDRESS));
+
+    static void qrace_tuner_limits_free(MemorySegment limits) {
+        try {
+            qrace_tuner_limits_free_handle.invokeExact(limits);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_tuner_limits_read_handle = find("qrace_tuner_limits_read", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, ADDRESS));
+
+    static int qrace_tuner_limits_read(MemorySegment text, int format, MemorySegment limits) {
+        try {
+            return (int) qrace_tuner_limits_read_handle.invokeExact(text, format, limits);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_tuner_limits_to_json_handle = find("qrace_tuner_limits_to_json", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_tuner_limits_to_json(MemorySegment limits, MemorySegment json) {
+        try {
+            return (int) qrace_tuner_limits_to_json_handle.invokeExact(limits, json);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
     private static final MethodHandle qrace_tuner_node_config_free_handle = find("qrace_tuner_node_config_free", FunctionDescriptor.ofVoid(ADDRESS));
 
     static void qrace_tuner_node_config_free(MemorySegment config) {
@@ -546,6 +582,18 @@ final class Native {
     static int qrace_tuner_session_config_set_couplers(MemorySegment config, MemorySegment couplers, long couplerCount) {
         try {
             return (int) qrace_tuner_session_config_set_couplers_handle.invokeExact(config, couplers, couplerCount);
+        } catch (RuntimeException | Error error) {
+            throw error;
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
+    }
+
+    private static final MethodHandle qrace_tuner_session_config_set_limits_handle = find("qrace_tuner_session_config_set_limits", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+
+    static int qrace_tuner_session_config_set_limits(MemorySegment config, MemorySegment limits) {
+        try {
+            return (int) qrace_tuner_session_config_set_limits_handle.invokeExact(config, limits);
         } catch (RuntimeException | Error error) {
             throw error;
         } catch (Throwable error) {

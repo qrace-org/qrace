@@ -242,6 +242,28 @@ module QraceTunerLayer
     end
   end
 
+  # Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+  # configuration. Free them with `qrace_tuner_limits_free`.
+  def self.limits_read(text, format)
+    call([]) do |arena|
+      text_native = arena.copy_text(text)
+      format_native = get_number(QRACE_CONTROL_FORMAT, format, 'format')
+      limits_native = arena.allocate(8)
+      check(Native::LIMITS_READ.call(text_native, format_native, limits_native))
+      Limits.new(read_numbers(limits_native, 1, 8, 'J').first)
+    end
+  end
+
+  # Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+  def self.limits_to_json(limits)
+    call([check_handle(limits, Limits)]) do |arena|
+      limits_native = (limits&.address || 0)
+      json_native = arena.allocate(8)
+      check(Native::LIMITS_TO_JSON.call(limits_native, json_native))
+      take_text(read_numbers(json_native, 1, 8, 'J').first)
+    end
+  end
+
   # Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
   # configuration. Free it with `qrace_tuner_node_config_free`.
   def self.node_config_read(text, format)
@@ -387,6 +409,16 @@ module QraceTunerLayer
       couplers_native = arena.copy_numbers(couplers, 'J') { |value| arena.copy_text(value) }
       coupler_count_native = get_length('coupler_count', couplers)
       check(Native::SESSION_CONFIG_SET_COUPLERS.call(config_native, couplers_native, coupler_count_native))
+      nil
+    end
+  end
+
+  # Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+  def self.session_config_set_limits(config, limits)
+    call([check_handle(config, SessionConfig), check_handle(limits, Limits)]) do
+      config_native = (config&.address || 0)
+      limits_native = (limits&.address || 0)
+      check(Native::SESSION_CONFIG_SET_LIMITS.call(config_native, limits_native))
       nil
     end
   end

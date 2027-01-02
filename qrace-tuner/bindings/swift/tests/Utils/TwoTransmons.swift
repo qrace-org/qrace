@@ -37,7 +37,8 @@ enum TwoTransmons {
         spiPort: String? = nil,
         start: DeviceState? = nil,
         output: String? = nil,
-        timeout: Duration = Session.defaultTimeout
+        timeout: Duration = Session.defaultTimeout,
+        limits: Limits? = nil
     ) async throws -> Session {
         try await Session(
             qubits: qubits,
@@ -50,7 +51,8 @@ enum TwoTransmons {
             spiPort: spiPort,
             start: start,
             output: output,
-            timeout: timeout
+            timeout: timeout,
+            limits: limits
         )
     }
 

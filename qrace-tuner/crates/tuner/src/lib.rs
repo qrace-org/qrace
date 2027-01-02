@@ -23,6 +23,7 @@ pub mod config;
 pub mod device_file;
 mod error;
 pub mod fit;
+pub mod limits;
 pub mod nodes;
 mod session;
 pub mod state;
@@ -35,6 +36,7 @@ pub use config::{
 };
 pub use error::{Error, ErrorKind};
 pub use fit::Fit;
+pub use limits::Limits;
 pub use session::{NodeRun, Progress, Session, Stopper};
 pub use state::{DeviceState, Status};
 

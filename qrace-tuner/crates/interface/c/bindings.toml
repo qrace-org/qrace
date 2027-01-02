@@ -39,6 +39,7 @@ shared = [
   "QraceTunerDeviceState",
   "QraceTunerFits",
   "QraceTunerHardwareConfig",
+  "QraceTunerLimits",
   "QraceTunerNodeConfig",
   "QraceTunerRun",
   "QraceTunerSession",

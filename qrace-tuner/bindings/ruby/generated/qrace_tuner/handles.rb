@@ -51,6 +51,13 @@ module QraceTunerLayer
     IS_SHARED = true
   end
 
+  # How far a session may go, checked.
+  class Limits < NativeHandle
+    FREE = Native::LIMITS_FREE
+    # Whether several threads may read one at the same time.
+    IS_SHARED = true
+  end
+
   # tergite-tuner's `node_config.toml`, checked.
   class NodeConfig < NativeHandle
     FREE = Native::NODE_CONFIG_FREE

@@ -53,9 +53,9 @@ It is built for Linux (x86_64 or arm64) and macOS (arm64).
 
 `Session.Open(options)` connects to each cluster, and disposing of the session closes the connections.
 
-`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig` and `DeviceState` each have `FromFile(path)`, read by the
-end of its name, `FromJson(text)` and `ToJson()`. The hardware configuration also reads YAML, with `FromYaml(text)`, and
-the others TOML, with `FromToml(text)`.
+`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig`, `Limits` and `DeviceState` each have `FromFile(path)`, read
+by the end of its name, `FromJson(text)` and `ToJson()`. The hardware configuration also reads YAML, with
+`FromYaml(text)`, and the others TOML, with `FromToml(text)`.
 
 | Option | What it is |
 | --- | --- |
@@ -73,6 +73,7 @@ The others may each be left out:
 | `Output` | The folder to write what is measured and found to. |
 | `Timeout` | How long a cluster may take to answer, and to run a program beyond how long it plays: a minute if left out. |
 | `DependsOn` | The nodes that each node named here runs after, in place of its own. |
+| `Limits` | [How far the session may go](session.md#limits). |
 
 A `Timeout` of more than 49 days is refused.
 

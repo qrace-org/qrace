@@ -15,7 +15,7 @@
 
 /** Superconducting qubits tuned up through qrace-control, node by node. */
 
-export { DeviceConfig, DeviceState, HardwareConfig, NodeConfig, SpiConfig } from './documents.js';
+export { DeviceConfig, DeviceState, HardwareConfig, Limits, NodeConfig, SpiConfig } from './documents.js';
 export { Session, type OnProgress, type Progress, type SessionOptions } from './session.js';
 export { analyse, type Fit, type Fits, type NodeRun } from './run.js';
 export {

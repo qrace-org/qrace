@@ -58,7 +58,7 @@ internal sealed class TwoTransmons : IDisposable
     }
 
     /// <summary>Opens a session for two qubits and their coupler.</summary>
-    internal Session OpenCouplerSession()
+    internal Session OpenCouplerSession(Limits? limits = null)
     {
         using var spiConfig = SpiConfig.FromFile(GetPath("spi_config.toml"));
         return Session.Open(Options with
@@ -67,6 +67,7 @@ internal sealed class TwoTransmons : IDisposable
             Couplers = ["q06_q07"],
             SpiConfig = spiConfig,
             SpiPort = twin.RackAddresses["spi"],
+            Limits = limits,
         });
     }
 

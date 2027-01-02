@@ -24,8 +24,8 @@ use super::Session;
 use super::coupler::Plan;
 use super::datasets::DatasetElement;
 
-pub(super) use self::round::get_every;
 use self::round::{Round, get_stride};
+pub(super) use self::round::{get_every, get_round_records, get_used_search};
 
 impl Session {
     /// Measures a round of couplers, none of which share a qubit, and gives each of its qubits' part of the

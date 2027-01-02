@@ -13,7 +13,7 @@
 session_open <- function(
     qubits, device_config, hardware_config, clusters,
     node_config = NULL, couplers = character(), spi_config = NULL, spi_port = NULL,
-    start = NULL, output = NULL, timeout = 60, depends_on = list()) {
+    start = NULL, output = NULL, timeout = 60, depends_on = list(), limits = NULL) {
   if (is.null(spi_config) != is.null(spi_port)) {
     stop("`spi_config` needs the `spi_port` of its rack, and `spi_port` its `spi_config`", call. = FALSE)
   }
@@ -41,6 +41,9 @@ session_open <- function(
   }
   for (node in get_names(depends_on, "depends_on")) {
     qrace_tuner_session_config_add_dependency(config, node, depends_on[[node]])
+  }
+  if (!is.null(limits)) {
+    qrace_tuner_session_config_set_limits(config, get_handle(limits, "limits"))
   }
   new_object("session", qrace_tuner_open(config))
 }

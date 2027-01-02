@@ -107,6 +107,7 @@ fn read_config(arguments: &TunerArguments) -> Result<SessionConfig, String> {
         output: Some(arguments.output.clone()),
         timeout: SessionConfig::DEFAULT_TIMEOUT,
         depends_on: BTreeMap::new(),
+        limits: None,
     })
 }
 

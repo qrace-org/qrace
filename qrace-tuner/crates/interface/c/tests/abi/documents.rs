@@ -16,7 +16,8 @@ use std::ffi::CString;
 use std::ptr;
 
 use crate::utils::{
-    Documents, get_device_state, read, read_document, start_twin, take, try_open, try_read,
+    Documents, get_device_state, get_message, read, read_document, start_twin, take, try_open,
+    try_read,
 };
 use qrace_tuner_ffi::*;
 use serde_json::Value;
@@ -73,6 +74,12 @@ fn a_document_is_checked_as_it_is_read_and_written_back_as_json() {
         try_read(
             qrace_tuner_node_config_read,
             "t1 = 5",
+            QraceControlFormat::QRACE_CONTROL_FORMAT_TOML,
+        )
+        .err(),
+        try_read(
+            qrace_tuner_limits_read,
+            "max_current = 1e-3",
             QraceControlFormat::QRACE_CONTROL_FORMAT_TOML,
         )
         .err(),
@@ -177,6 +184,51 @@ fn a_session_is_opened_with_each_field_of_its_configuration() {
         json!(0.25)
     );
     assert!(folder.path().join("run/results.json").exists());
+    // SAFETY: the session is open and not in use.
+    unsafe { qrace_tuner_close(session) };
+}
+
+#[test]
+fn a_session_is_held_to_the_limits_of_its_configuration() {
+    let (_twin, address) = start_twin();
+    let documents = Documents::new(&["q06"], &address);
+    let limits = read_document(
+        qrace_tuner_limits_read,
+        &read("limits.toml").replace("readout = 1.0", "readout = 0.01"),
+        QraceControlFormat::QRACE_CONTROL_FORMAT_TOML,
+    );
+    let config = documents.make_config();
+    let mut text = ptr::null_mut();
+    // SAFETY: `config` and `limits` are live, and `text` can be written to.
+    unsafe {
+        let status = qrace_tuner_session_config_set_limits(config, limits);
+        assert_eq!(status, QraceTunerStatus::QRACE_TUNER_OK);
+        let status = qrace_tuner_limits_to_json(limits, &mut text);
+        assert_eq!(status, QraceTunerStatus::QRACE_TUNER_OK);
+    }
+    let written: Value = serde_json::from_str(&take(text)).unwrap();
+    assert_eq!(
+        written["max_amplitude"]["readout"],
+        json!(0.01),
+        "{written}"
+    );
+    // SAFETY: `limits` is live, and freed once: the configuration holds a copy.
+    unsafe { qrace_tuner_limits_free(limits) };
+    let session = try_open(config).unwrap_or_else(|(_, message)| panic!("{message}"));
+    let node = CString::new("resonator_spectroscopy").unwrap();
+    let mut run = ptr::null_mut();
+
+    // SAFETY: the session is open, `node` is a string, and `run` can be written to.
+    let status = unsafe { qrace_tuner_run_node(session, node.as_ptr(), &mut run) };
+
+    let message = get_message();
+    assert_eq!(
+        status,
+        QraceTunerStatus::QRACE_TUNER_INVALID_INPUT,
+        "{message}"
+    );
+    assert!(message.contains("max_amplitude"), "{message}");
+    assert!(run.is_null());
     // SAFETY: the session is open and not in use.
     unsafe { qrace_tuner_close(session) };
 }

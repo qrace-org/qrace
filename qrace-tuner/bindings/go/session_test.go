@@ -426,6 +426,30 @@ func TestACouplersCrossingsAreFound(t *testing.T) {
 	}
 }
 
+func TestAProgramAndACurrentBeyondALimitFailBeforeTheyArePlayedOrSet(t *testing.T) {
+	config := configWithCoupler(t)
+	runLimited := func(limit, lower, node string) (*tuner.Run, error) {
+		text := strings.Replace(read(t, "limits.toml"), limit, lower, 1)
+		config.Limits = must(tuner.ParseLimits(text, control.TOML))
+		session := open(t, config)
+		defer session.Close()
+		return session.RunNode(t.Context(), node)
+	}
+
+	within, err := runLimited("readout = 1.0", "readout = 1.0", "resonator_spectroscopy")
+	_, program := runLimited("readout = 1.0", "readout = 0.01", "resonator_spectroscopy")
+	_, current := runLimited("max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current")
+
+	if err != nil || len(within.Failures) != 0 {
+		t.Errorf("a node within its limits: %v, %v", within, err)
+	}
+	for name, err := range map[string]error{"max_amplitude": program, "max_current": current} {
+		if !errors.Is(err, &tuner.Error{Kind: tuner.InvalidInput}) || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 func TestACZIsTunedAndTheSeedFileOfTheBackendHoldsIt(t *testing.T) {
 	session := open(t, configWithCoupler(t))
 
@@ -492,6 +516,7 @@ func TestADocumentIsCheckedAsItIsMadeAndWrittenAsJSON(t *testing.T) {
 		"device":    second(tuner.ParseDeviceConfig("[device]\nname = 5", control.TOML)),
 		"YAML":      second(tuner.ParseDeviceConfig("device: {}", control.YAML)),
 		"node":      second(tuner.ParseNodeConfig("t1 = 5", control.TOML)),
+		"limits":    second(tuner.ParseLimits("max_current = 1.0", control.TOML)),
 		"SPI":       second(tuner.ParseSPIConfig("[c]\nspi_module_number = 16\ndac_name = \"dac0\"", control.TOML)),
 		"state":     second(tuner.ParseDeviceState(`{"cs": {"q06": {"t1": "done"}}}`, control.JSON)),
 		"format":    second(tuner.ParseNodeConfig("", control.Format(7))),

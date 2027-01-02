@@ -121,6 +121,8 @@ class QraceTunerFits extends QraceTunerHandle {}
 
 class QraceTunerHardwareConfig extends QraceTunerHandle {}
 
+class QraceTunerLimits extends QraceTunerHandle {}
+
 class QraceTunerNodeConfig extends QraceTunerHandle {}
 
 class QraceTunerRun extends QraceTunerHandle {}
@@ -277,6 +279,22 @@ function hardwareConfigToJson(config) {
   }
 }
 
+function limitsRead(text, format) {
+  try {
+    return new QraceTunerLimits(addon.qraceTunerLimitsRead(text, format));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function limitsToJson(limits) {
+  try {
+    return addon.qraceTunerLimitsToJson(unwrap(limits, QraceTunerLimits, 'limits'));
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
 function nodeConfigRead(text, format) {
   try {
     return new QraceTunerNodeConfig(addon.qraceTunerNodeConfigRead(text, format));
@@ -376,6 +394,14 @@ function sessionConfigNew(qubits, deviceConfig, hardwareConfig) {
 function sessionConfigSetCouplers(config, couplers) {
   try {
     return addon.qraceTunerSessionConfigSetCouplers(unwrap(config, QraceTunerSessionConfig, 'config'), couplers);
+  } catch (error) {
+    throw convert(error);
+  }
+}
+
+function sessionConfigSetLimits(config, limits) {
+  try {
+    return addon.qraceTunerSessionConfigSetLimits(unwrap(config, QraceTunerSessionConfig, 'config'), unwrap(limits, QraceTunerLimits, 'limits'));
   } catch (error) {
     throw convert(error);
   }
@@ -504,6 +530,7 @@ module.exports = {
   QraceTunerDeviceState,
   QraceTunerFits,
   QraceTunerHardwareConfig,
+  QraceTunerLimits,
   QraceTunerNodeConfig,
   QraceTunerRun,
   QraceTunerSession,
@@ -528,6 +555,8 @@ module.exports = {
   getDeviceState,
   hardwareConfigRead,
   hardwareConfigToJson,
+  limitsRead,
+  limitsToJson,
   nodeConfigRead,
   nodeConfigToJson,
   open,
@@ -541,6 +570,7 @@ module.exports = {
   sessionConfigAddDependency,
   sessionConfigNew,
   sessionConfigSetCouplers,
+  sessionConfigSetLimits,
   sessionConfigSetNodeConfig,
   sessionConfigSetOutput,
   sessionConfigSetSpi,

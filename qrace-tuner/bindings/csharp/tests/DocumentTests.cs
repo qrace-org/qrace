@@ -23,16 +23,19 @@ public class DocumentTests
         using var node = NodeConfig.FromFile(TwoTransmons.GetPath("node_config.toml"));
         using var hardware = HardwareConfig.FromFile(TwoTransmons.GetPath("hardware.json"));
         using var spi = SpiConfig.FromFile(TwoTransmons.GetPath("spi_config.toml"));
+        using var limits = Limits.FromFile(TwoTransmons.GetPath("limits.toml"));
 
         using var deviceAgain = DeviceConfig.FromJson(device.ToJson());
         using var nodeAgain = NodeConfig.FromJson(node.ToJson());
         using var hardwareAgain = HardwareConfig.FromJson(hardware.ToJson());
         using var spiAgain = SpiConfig.FromJson(spi.ToJson());
+        using var limitsAgain = Limits.FromJson(limits.ToJson());
 
         Assert.Equal(device.ToJson(), deviceAgain.ToJson());
         Assert.Equal(node.ToJson(), nodeAgain.ToJson());
         Assert.Equal(hardware.ToJson(), hardwareAgain.ToJson());
         Assert.Equal(spi.ToJson(), spiAgain.ToJson());
+        Assert.Equal(limits.ToJson(), limitsAgain.ToJson());
     }
 
     [Fact]

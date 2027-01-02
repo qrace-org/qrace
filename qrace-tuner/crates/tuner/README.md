@@ -30,6 +30,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         output: None,
         timeout: SessionConfig::DEFAULT_TIMEOUT,
         depends_on: BTreeMap::new(),
+        limits: None,
     })?;
 
     for (node, run) in session.tune("rabi_oscillations")? {

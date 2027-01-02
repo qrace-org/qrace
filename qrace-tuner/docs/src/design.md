@@ -213,6 +213,9 @@ never reads a file the caller did not name. tergite-tuner's `.env` has no counte
 - **Hardware configuration**: `qblox-scheduler`'s, handed to qrace-control as it is.
 - **The session**: which qubits and couplers, the target node, the addresses of the instruments, an earlier
   run's results to start from, and where to write.
+- **Limits**, if the one who runs the session is not to choose how far it goes. The check is the tuner's and not
+  qrace-control's: it is about what a node plays over its whole run, and about currents, which are in no program.
+  What a pulse plays is qrace-control's to say, with `qblox::get_pulse_samples`.
 
 ## What it keeps
 

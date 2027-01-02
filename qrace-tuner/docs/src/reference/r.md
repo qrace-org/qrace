@@ -51,9 +51,9 @@ It is built for Linux (x86_64 or arm64) and for macOS (Apple silicon). Each func
 `session_open(qubits, device_config, hardware_config, clusters, ...)` connects to each cluster, by its name in the
 hardware configuration. `close(session)` closes the connections.
 
-`read_device_config(file)`, `read_node_config`, `read_hardware_config`, `read_spi_config` and `read_device_state` read a
-file by the end of its name. `parse_device_config(text, format = "json")` and its like read a text, and `to_json(x)` gives
-one. The hardware configuration is also read from YAML, and the others from TOML.
+`read_device_config(file)`, `read_node_config`, `read_hardware_config`, `read_spi_config`, `read_limits` and
+`read_device_state` read a file by the end of its name. `parse_device_config(text, format = "json")` and its like read a
+text, and `to_json(x)` gives one. The hardware configuration is also read from YAML, and the others from TOML.
 
 The other arguments may each be left out:
 
@@ -65,6 +65,7 @@ The other arguments may each be left out:
 | `output` | The folder to write what is measured and found to. |
 | `timeout` | How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds: 60 if left out. |
 | `depends_on` | The nodes that each node named here runs after, in place of its own. |
+| `limits` | [How far the session may go](session.md#limits). |
 
 ## Tune
 

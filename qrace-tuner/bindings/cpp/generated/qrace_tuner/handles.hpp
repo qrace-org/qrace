@@ -65,6 +65,15 @@ struct FreeHardwareConfig {
 /// A qblox-scheduler hardware configuration, checked as qrace-control checks it.
 using HardwareConfig = std::unique_ptr<::QraceTunerHardwareConfig, FreeHardwareConfig>;
 
+struct FreeLimits {
+    void operator()(::QraceTunerLimits* pointer) const {
+        ::qrace_tuner_limits_free(pointer);
+    }
+};
+
+/// How far a session may go, checked.
+using Limits = std::unique_ptr<::QraceTunerLimits, FreeLimits>;
+
 struct FreeNodeConfig {
     void operator()(::QraceTunerNodeConfig* pointer) const {
         ::qrace_tuner_node_config_free(pointer);

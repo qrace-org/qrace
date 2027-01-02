@@ -66,9 +66,9 @@ It is built for Linux (x86_64 or arm64) and macOS (arm64).
 `Session(qubits, device_config, hardware_config, clusters, options)` connects to each cluster, by its name in the
 hardware configuration. The connections close when it is destroyed.
 
-`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig` and `DeviceState` each have `from_file(path)`, read by the
-end of its name, `from_json(text)` and `to_json()`. The hardware configuration also reads YAML, with `from_yaml(text)`,
-and the others TOML, with `from_toml(text)`.
+`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig`, `Limits` and `DeviceState` each have `from_file(path)`,
+read by the end of its name, `from_json(text)` and `to_json()`. The hardware configuration also reads YAML, with
+`from_yaml(text)`, and the others TOML, with `from_toml(text)`.
 
 The `SessionOptions` may each be left out:
 
@@ -80,6 +80,7 @@ The `SessionOptions` may each be left out:
 | `output` | The folder to write what is measured and found to. |
 | `timeout` | How long a cluster may take to answer, and to run a program beyond how long it plays: 60 seconds if left out. |
 | `depends_on` | The nodes that each node named here runs after, in place of its own. |
+| `limits` | [How far the session may go](session.md#limits). |
 
 ## Tune
 

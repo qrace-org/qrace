@@ -14,7 +14,7 @@
 library;
 
 export 'src/dataset.dart' show Axis, Dataset, Variable, readDataset;
-export 'src/documents.dart' show DeviceConfig, DeviceState, HardwareConfig, NodeConfig, SpiConfig;
+export 'src/documents.dart' show DeviceConfig, DeviceState, HardwareConfig, Limits, NodeConfig, SpiConfig;
 export 'src/errors.dart' show ErrorKind, TunerException;
 export 'src/run.dart' show Fit, Fits, NodeRun, analyse;
 export 'src/session.dart' show OnProgress, Progress, Session;

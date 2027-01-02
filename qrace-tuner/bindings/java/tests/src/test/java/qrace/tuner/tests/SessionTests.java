@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -37,6 +38,7 @@ import qrace.tuner.ComplexVariable;
 import qrace.tuner.Dataset;
 import qrace.tuner.DeviceState;
 import qrace.tuner.ErrorKind;
+import qrace.tuner.Limits;
 import qrace.tuner.NodeRun;
 import qrace.tuner.TunerException;
 import qrace.tuner.Session;
@@ -290,7 +292,25 @@ class SessionTests {
             assertRefused("output", () -> options.withOutput(null));
             assertRefused("timeout", () -> options.withTimeout(Duration.ZERO));
             assertRefused("timeout", () -> options.withTimeout(Duration.ofDays(50)));
+            assertRefused("limits", () -> options.withLimits(null));
             assertRefused("dependsOn", () -> options.withDependsOn(Map.of("t1", List.of("\0"))));
+        }
+    }
+
+    @Test
+    void a_program_and_a_current_beyond_a_limit_fail_before_they_are_played_or_set() throws IOException {
+        try (var chip = new TwoTransmons()) {
+            NodeRun within = runLimited(chip, "readout = 1.0", "readout = 1.0", RESONATOR);
+            var program = assertFails(
+                ErrorKind.INVALID_INPUT, () -> runLimited(chip, "readout = 1.0", "readout = 0.01", RESONATOR));
+            var current = assertFails(
+                ErrorKind.INVALID_INPUT,
+                () -> runLimited(
+                    chip, "max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current"));
+
+            assertEquals(Map.of(), within.failures());
+            assertTrue(program.getMessage().contains("max_amplitude"), program.getMessage());
+            assertTrue(current.getMessage().contains("max_current"), current.getMessage());
         }
     }
 
@@ -307,6 +327,15 @@ class SessionTests {
                 String seed = state.toCalibrationSeed();
                 assertTrue(CZ_IN_SEED.matcher(seed).find(), seed);
             }
+        }
+    }
+
+    /** Runs a node on the chip's limits, with one of them replaced by a lower one. */
+    private static NodeRun runLimited(TwoTransmons chip, String limit, String lower, String node) throws IOException {
+        String text = Files.readString(Path.of("limits.toml")).replace(limit, lower);
+        try (var limits = Limits.fromToml(text);
+                var session = Session.open(chip.getCouplerOptions().withLimits(limits))) {
+            return session.runNode(node);
         }
     }
 

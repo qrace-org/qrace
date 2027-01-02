@@ -36,7 +36,7 @@ module Qrace::Tuner
     # the DeviceState of an earlier session, to start from. What is measured and found is written to the folder
     # `output`, if there is one. The `timeout`, in seconds, is how long a cluster may take to answer, and to run a
     # program beyond how long it plays. `depends_on` has the nodes that a node runs after, by its name, in place of its
-    # own.
+    # own. `limits` say how far the session may go: nothing is held back without them.
     #
     # With a block, gives it the session, closes that at the end, and returns what the block does.
     def self.open(qubits:, device_config:, hardware_config:, clusters:, timeout: DEFAULT_TIMEOUT, **options)
@@ -58,7 +58,7 @@ module Qrace::Tuner
 
     # Sets what a session may be opened with, beside what it needs.
     def self.set_options(config, node_config: nil, couplers: [], spi_config: nil, spi_port: nil, start: nil,
-                         output: nil, depends_on: {})
+                         output: nil, depends_on: {}, limits: nil)
       if spi_config.nil? != spi_port.nil?
         raise ArgumentError, 'spi_config needs the spi_port of its rack, and spi_port its spi_config'
       end
@@ -68,6 +68,7 @@ module Qrace::Tuner
       QraceTunerLayer.session_config_set_spi(config, spi_config.handle, spi_port) if spi_config
       QraceTunerLayer.session_config_set_start(config, start.handle) if start
       QraceTunerLayer.session_config_set_output(config, output.to_s) if output
+      QraceTunerLayer.session_config_set_limits(config, limits.handle) if limits
       depends_on.each do |node, nodes|
         QraceTunerLayer.session_config_add_dependency(config, node.to_s, nodes)
       end

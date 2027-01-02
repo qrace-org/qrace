@@ -181,6 +181,31 @@ inline std::vector<Test> session_tests() {
 
             require_throws<std::invalid_argument>([&] { open_session(twin, options); });
         }},
+        {"a program and a current beyond a limit fail before they are played or set", [] {
+            const qrace::control::Twin twin = start_twin();
+            SessionOptions options = make_options();
+            options.couplers = {"q06_q07"};
+            options.spi_config = SpiConfig::from_file("spi_config.toml");
+            options.spi_port = twin.rack_addresses().at("spi");
+            const auto open_limited = [&](const std::string& limit, const std::string& lower) {
+                options.limits = Limits::from_toml(read_limits(limit, lower));
+                return open_session(twin, options, {"q06", "q07"});
+            };
+
+            const NodeRun within = open_limited("", "").run_node("resonator_spectroscopy");
+            const Error program = require_throws<Error>([&] {
+                open_limited("readout = 1.0", "readout = 0.01").run_node("resonator_spectroscopy");
+            });
+            const Error current = require_throws<Error>([&] {
+                open_limited("max_current = 3e-3", "max_current = 1e-6").run_node("resonator_spectroscopy_vs_current");
+            });
+
+            require(within.failures.empty(), "a node within its limits failed");
+            require(program.kind() == ErrorKind::invalid_input, program.what());
+            require(std::string(program.what()).find("max_amplitude") != std::string::npos, program.what());
+            require(current.kind() == ErrorKind::invalid_input, current.what());
+            require(std::string(current.what()).find("max_current") != std::string::npos, current.what());
+        }},
         {"a CZ is tuned, and the seed file of the backend holds it", [] {
             const qrace::control::Twin twin = start_twin();
             SessionOptions options = make_options();

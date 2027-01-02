@@ -1,8 +1,7 @@
-# Plan: limits and nodes as data in the tuner
+# Plan: nodes as data in the tuner
 
-Two items of [the roadmap](../ROADMAP.md), in this order, each with a release of its own. With the first, whoever lets
-others calibrate a chip says how far they may go. With the second, a node is a text, so that a program in any language adds
-one. [qrace-cloud](https://github.com/qrace-org/qrace-cloud) builds on both, for users who calibrate a chip there.
+An item of [the roadmap](../ROADMAP.md), with a release of its own: a node is a text, so that a program in any language adds
+one. [qrace-cloud](https://github.com/qrace-org/qrace-cloud) builds on it, for users who calibrate a chip there.
 
 Whoever takes a step reads this page, [CONTRIBUTING.md](../CONTRIBUTING.md) and
 [the tuner's](../qrace-tuner/CONTRIBUTING.md).
@@ -11,32 +10,9 @@ Whoever takes a step reads this page, [CONTRIBUTING.md](../CONTRIBUTING.md) and
 
 | | | Where |
 | --- | --- | --- |
-| Limits | None. A session plays what its nodes and its configuration say | `qrace-tuner/crates/tuner/src/session/` |
 | Own nodes | In Rust only, with `Graph::add_node`. The program is data, its sweep and its analysis are functions | `qrace-tuner/crates/tuner/src/nodes/mod.rs` |
 
-## 1. Limits of a session
-
-`SessionConfig` gets `limits`, as data. A session without them holds nothing back, as today.
-
-| Limit | Of what |
-| --- | --- |
-| The largest amplitude, and the energy of a shot and of a run | Each kind of frame |
-| How far a frame may move from its frequency | Each frame |
-| The longest pulse, waveform and capture | Each program |
-| The most repetitions, points and seconds | Each node |
-| The largest current | Each coupler |
-
-- **Each program is checked after it is compiled and before it is played**, also that of a node of the tuner's own.
-- **A current is in no program**, so it is checked where it is set: for each that a node sweeps, for one that a node or the caller
-  has found and the coupler is then parked at, and for those in `start`, which are set as the session opens.
-- **A frequency is measured from the one that comes with the limits**, and never from `start` or from what a node has found. Else
-  whoever runs the session would choose where the limits begin.
-- What is beyond a limit fails the node before anything is played or set. The error names the limit, the element and the value.
-- It is in all ten languages, with a line in [`capabilities.toml`](../capabilities.toml) and a test in each.
-
-**Done when** a program and a current beyond a limit fail before they are played or set, in every language.
-
-## 2. Nodes as data
+## Nodes as data
 
 A node becomes two texts, one with its data and one with its program, for the tuner's own 36 as for a caller's:
 
@@ -96,5 +72,4 @@ above is added and run in every language.
 
 ## Chosen here, and open to change
 
-- The check of a program is the tuner's. It could be the control library's, for any caller that plays the programs of others.
 - A node's text says `after` for what the code calls `depends_on`.

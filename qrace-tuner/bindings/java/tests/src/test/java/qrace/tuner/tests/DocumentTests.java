@@ -25,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 import qrace.tuner.DeviceConfig;
 import qrace.tuner.ErrorKind;
 import qrace.tuner.HardwareConfig;
+import qrace.tuner.Limits;
 import qrace.tuner.NodeConfig;
 import qrace.tuner.TunerException;
 import qrace.tuner.SpiConfig;
@@ -36,14 +37,17 @@ class DocumentTests {
                 var node = NodeConfig.fromFile(Path.of("node_config.toml"));
                 var hardware = HardwareConfig.fromFile(Path.of("hardware.json"));
                 var spi = SpiConfig.fromFile(Path.of("spi_config.toml"));
+                var limits = Limits.fromFile(Path.of("limits.toml"));
                 var deviceAgain = DeviceConfig.fromJson(device.toJson());
                 var nodeAgain = NodeConfig.fromJson(node.toJson());
                 var hardwareAgain = HardwareConfig.fromJson(hardware.toJson());
-                var spiAgain = SpiConfig.fromJson(spi.toJson())) {
+                var spiAgain = SpiConfig.fromJson(spi.toJson());
+                var limitsAgain = Limits.fromJson(limits.toJson())) {
             assertEquals(device.toJson(), deviceAgain.toJson());
             assertEquals(node.toJson(), nodeAgain.toJson());
             assertEquals(hardware.toJson(), hardwareAgain.toJson());
             assertEquals(spi.toJson(), spiAgain.toJson());
+            assertEquals(limits.toJson(), limitsAgain.toJson());
         }
     }
 

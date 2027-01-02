@@ -130,6 +130,13 @@ export declare class QraceTunerHardwareConfig extends QraceTunerHandle {
 }
 
 /**
+ * How far a session may go, checked.
+ */
+export declare class QraceTunerLimits extends QraceTunerHandle {
+  private readonly type: 'QraceTunerLimits';
+}
+
+/**
  * tergite-tuner's `node_config.toml`, checked.
  */
 export declare class QraceTunerNodeConfig extends QraceTunerHandle {
@@ -341,6 +348,17 @@ export declare function hardwareConfigRead(text: string | null, format: QraceCon
 export declare function hardwareConfigToJson(config: QraceTunerHardwareConfig | null): string | null;
 
 /**
+ * Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+ * configuration. Free them with `qrace_tuner_limits_free`.
+ */
+export declare function limitsRead(text: string | null, format: QraceControlFormat): QraceTunerLimits;
+
+/**
+ * Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+ */
+export declare function limitsToJson(limits: QraceTunerLimits | null): string | null;
+
+/**
  * Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
  * configuration. Free it with `qrace_tuner_node_config_free`.
  */
@@ -412,6 +430,11 @@ export declare function sessionConfigNew(qubits: (string | null)[], deviceConfig
  * Sets the couplers to tune, each of two of the qubits. They need `qrace_tuner_session_config_set_spi`.
  */
 export declare function sessionConfigSetCouplers(config: QraceTunerSessionConfig | null, couplers: (string | null)[]): void;
+
+/**
+ * Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+ */
+export declare function sessionConfigSetLimits(config: QraceTunerSessionConfig | null, limits: QraceTunerLimits | null): void;
 
 /**
  * Sets how each node is run, in place of the defaults.

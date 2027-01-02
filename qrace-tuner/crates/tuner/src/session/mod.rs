@@ -16,12 +16,14 @@
 //! - `node`: one node's run, from measuring to storing what it found.
 //! - `coupler` and `search`: a coupler node's runs, in rounds, over its currents.
 //! - `apart`, `measure`, `program`, `sweeps`: measuring a node's qubits, its programs and their sweeps.
+//! - `limits`: holding what is played and set to the session's limits.
 //! - `records`, `datasets`, `output`: what a node reads, what it measured, and what is written.
 //! - `setup`, `rack`, `stop`: opening a session, the SPI rack of the couplers, and stopping a tune.
 
 mod apart;
 mod coupler;
 mod datasets;
+mod limits;
 mod measure;
 mod node;
 mod output;
@@ -47,6 +49,7 @@ use crate::nodes::Graph;
 use crate::state::{DeviceState, Record};
 use crate::{Error, Fits};
 
+use self::limits::Usage;
 use self::rack::connect_rack;
 use self::records::get_records;
 use self::setup::{
@@ -75,6 +78,8 @@ pub struct Session {
     /// The SPI rack of the couplers' currents, if the session has couplers.
     rack: Option<SpiRack>,
     graph: Graph,
+    /// What the programs of the node that is running come to, where the session has limits.
+    usage: Usage,
     // `Arc<Mutex>`: shared with each `Stopper`, which another thread holds; the lock lets one of them at a time
     // read or change it.
     tuning: Arc<Mutex<Tuning>>,
@@ -114,6 +119,7 @@ impl Session {
             clusters,
             rack,
             graph,
+            usage: Usage::default(),
             tuning: Arc::default(),
         })
     }

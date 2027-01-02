@@ -23,6 +23,7 @@ from qrace.tuner import (
     DeviceConfig,
     DeviceState,
     ErrorKind,
+    Limits,
     NodeConfig,
     SpiConfig,
     Status,
@@ -33,6 +34,7 @@ from utils.files import CHIP, read
 DOCUMENTS = [
     (DeviceConfig, "device_config.toml"),
     (NodeConfig, "node_config.toml"),
+    (Limits, "limits.toml"),
     (SpiConfig, "spi_config.toml"),
 ]
 
@@ -55,6 +57,7 @@ def test_a_document_is_read_alike_from_toml_json_a_dict_and_a_file(kind: type, n
         (DeviceConfig, "[device]\nname = 5"),
         (DeviceConfig, "not toml ["),
         (NodeConfig, "t1 = 5"),
+        (Limits, "max_current = 1e-3"),
         (SpiConfig, '[c]\nspi_module_number = 16\ndac_name = "dac0"'),
         (SpiConfig, '[c]\nspi_module_number = 1\ndac_name = "dac9"'),
     ],

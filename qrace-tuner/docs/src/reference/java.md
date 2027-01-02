@@ -73,9 +73,9 @@ module: Java warns of one that calls a library of C.
 
 `Session.open(options)` connects to each cluster, and `close()` closes the connections.
 
-`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig` and `DeviceState` each have `fromFile(path)`, read by the
-end of its name, `fromJson(text)` and `toJson()`. The hardware configuration also reads YAML, with `fromYaml(text)`, and
-the others TOML, with `fromToml(text)`.
+`DeviceConfig`, `NodeConfig`, `HardwareConfig`, `SpiConfig`, `Limits` and `DeviceState` each have `fromFile(path)`, read
+by the end of its name, `fromJson(text)` and `toJson()`. The hardware configuration also reads YAML, with
+`fromYaml(text)`, and the others TOML, with `fromToml(text)`.
 
 `new SessionOptions(qubits, deviceConfig, hardwareConfig, clusters)` has the qubits to tune, which the device file
 numbers from 0 in this order, what is known of the chip, what its clusters are wired to, and the address of each cluster
@@ -89,6 +89,7 @@ by its name there. Each other option is given to a copy of the options:
 | `withOutput(folder)` | The folder to write what is measured and found to. |
 | `withTimeout(duration)` | How long a cluster may take to answer, and to run a program beyond how long it plays: a minute if left out. |
 | `withDependsOn(nodes)` | The nodes that each node named here runs after, in place of its own. |
+| `withLimits(limits)` | [How far the session may go](session.md#limits). |
 
 A timeout of more than 49 days is refused.
 

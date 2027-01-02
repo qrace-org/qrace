@@ -18,6 +18,7 @@ import type {
   QraceTunerDeviceConfig,
   QraceTunerDeviceState,
   QraceTunerHardwareConfig,
+  QraceTunerLimits,
   QraceTunerNodeConfig,
   QraceTunerSpiConfig,
 } from '../generated/qrace_tuner/index.js';
@@ -155,6 +156,37 @@ export class SpiConfig {
   /** What was read, as the text of JSON. */
   toJson(): string {
     return native.spiConfigToJson(this.handle)!;
+  }
+}
+
+/** How far a session may go. What is beyond a limit fails its node before it is played or set. */
+export class Limits {
+  /** @internal */
+  readonly handle: QraceTunerLimits;
+
+  private constructor(handle: QraceTunerLimits) {
+    this.handle = checkHandle(handle, native.QraceTunerLimits, 'Limits', 'Limits.fromFile');
+  }
+
+  /** Reads a file by the end of its name: `.toml` or `.json`. */
+  static fromFile(path: string): Limits {
+    const { text, format } = readDocument(path);
+    return new Limits(native.limitsRead(text, format));
+  }
+
+  /** Reads the text of JSON. */
+  static fromJson(text: string): Limits {
+    return new Limits(native.limitsRead(checkText(text, 'text'), native.QraceControlFormat.JSON));
+  }
+
+  /** Reads the text of TOML. */
+  static fromToml(text: string): Limits {
+    return new Limits(native.limitsRead(checkText(text, 'text'), native.QraceControlFormat.TOML));
+  }
+
+  /** What was read, as the text of JSON. */
+  toJson(): string {
+    return native.limitsToJson(this.handle)!;
   }
 }
 

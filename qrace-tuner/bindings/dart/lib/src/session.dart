@@ -37,7 +37,8 @@ final class Session {
   /// need [spiConfig], and as [spiPort] the port of the SPI rack: a serial port, or `socket://HOST:PORT`. [start]
   /// is what an earlier session found, to start from. What is measured and found is written to the folder [output],
   /// if there is one. [timeout] is how long a cluster may take to answer, and to run a program beyond how long it
-  /// plays. [dependsOn] has the nodes that a node runs after, by its name, in place of its own.
+  /// plays. [dependsOn] has the nodes that a node runs after, by its name, in place of its own. [limits] say how far the
+  /// session may go; nothing is held back without them.
   static Future<Session> open({
     required List<String> qubits,
     required DeviceConfig deviceConfig,
@@ -51,6 +52,7 @@ final class Session {
     String? output,
     Duration timeout = const Duration(seconds: 60),
     Map<String, List<String>> dependsOn = const {},
+    Limits? limits,
   }) async {
     if ((spiConfig == null) != (spiPort == null)) {
       throw ArgumentError('spiConfig needs the spiPort of its rack, and spiPort its spiConfig');
@@ -75,6 +77,9 @@ final class Session {
     }
     for (final MapEntry(key: node, value: nodes) in dependsOn.entries) {
       layer.sessionConfigAddDependency(config, node, nodes);
+    }
+    if (limits != null) {
+      layer.sessionConfigSetLimits(config, getHandle(limits));
     }
     return Session._(await layer.open(config));
   }

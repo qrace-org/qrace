@@ -115,6 +115,10 @@ test = "a recorded dataset is read and analysed"
 cpp = "a recorded dataset is read and analysed to the same fits"
 python = "a recorded dataset is analysed with no instrument"
 
+[[qrace-tuner]]
+does = "Hold a session to limits: a program or a current beyond one is not played or set"
+test = "a program and a current beyond a limit fail before they are played or set"
+
 [[qrace-sdk]]
 does = "Build a circuit, and look at what it does"
 test = "a circuit lists what it does"

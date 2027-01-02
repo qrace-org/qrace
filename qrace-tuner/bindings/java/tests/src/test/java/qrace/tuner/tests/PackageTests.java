@@ -37,7 +37,7 @@ class PackageTests {
 
     @TestFactory
     Stream<DynamicTest> the_library_is_opened_whichever_class_is_used_first() {
-        return Stream.of("DeviceConfig", "DeviceState", "HardwareConfig", "NodeConfig", "SpiConfig")
+        return Stream.of("DeviceConfig", "DeviceState", "HardwareConfig", "Limits", "NodeConfig", "SpiConfig")
             .map(name -> DynamicTest.dynamicTest(name, () -> assertRefusesJsonAsFirstClass(name)));
     }
 

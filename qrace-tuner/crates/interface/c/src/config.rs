@@ -21,8 +21,8 @@ use std::time::Duration;
 use qrace_tuner::{Error, SessionConfig};
 
 use crate::documents::{
-    QraceTunerDeviceConfig, QraceTunerDeviceState, QraceTunerHardwareConfig, QraceTunerNodeConfig,
-    QraceTunerSpiConfig,
+    QraceTunerDeviceConfig, QraceTunerDeviceState, QraceTunerHardwareConfig, QraceTunerLimits,
+    QraceTunerNodeConfig, QraceTunerSpiConfig,
 };
 use crate::{QraceTunerStatus, free, get, get_text, get_texts, put, run};
 
@@ -62,6 +62,7 @@ pub unsafe extern "C" fn qrace_tuner_session_config_new(
                 output: None,
                 timeout: SessionConfig::DEFAULT_TIMEOUT,
                 depends_on: BTreeMap::new(),
+                limits: None,
             }))
         })
     }
@@ -237,6 +238,23 @@ pub unsafe extern "C" fn qrace_tuner_session_config_add_dependency(
         let is_second = config.depends_on.contains_key(node);
         refuse_second(is_second, &format!("what {node} runs after"))?;
         config.depends_on.insert(node.to_owned(), nodes);
+        Ok(())
+    })
+}
+
+/// Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+///
+/// # Safety
+///
+/// `config` is a live configuration, and `limits` a live handle.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_tuner_session_config_set_limits(
+    config: *mut QraceTunerSessionConfig,
+    limits: *const QraceTunerLimits,
+) -> QraceTunerStatus {
+    run(|| {
+        // SAFETY: as the caller guarantees.
+        unsafe { get_mut(config)?.limits = Some(get(limits, "limits")?.0.clone()) };
         Ok(())
     })
 }

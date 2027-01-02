@@ -118,6 +118,7 @@ They are qrace-control's.
 | `QraceTunerDeviceConfig` | TOML, JSON | tergite-tuner's `device_config.toml`. |
 | `QraceTunerNodeConfig` | TOML, JSON | Its `node_config.toml`. |
 | `QraceTunerSpiConfig` | TOML, JSON | Its `spi_config.toml`: the DAC biasing each coupler, its ramp and its limit. |
+| `QraceTunerLimits` | TOML, JSON | [How far a session may go](session.md#limits). |
 | `QraceTunerHardwareConfig` | JSON, YAML | qblox-scheduler's hardware configuration, as qrace-control reads it. |
 | `QraceTunerDeviceState` | JSON, TOML | The device state, as tergite-tuner's `results.json`. |
 
@@ -146,6 +147,7 @@ device file, and the two configurations. Each of these says one thing more, its 
 | `set_output(config, output)` | The run's folder. Nothing is written without one. |
 | `set_timeout(config, timeout_ms)` | How long a cluster may take to answer, and to run a program beyond how long it plays: from 1, and 60,000 if this is not called. |
 | `add_dependency(config, node, nodes, node_count)` | The nodes that a node runs after, in place of its own. |
+| `set_limits(config, limits)` | How far the session may go. Nothing is held back without them. |
 
 A configuration holds copies of the documents, and a session one of its configuration, so each may be freed once
 the call that takes it returns; `qrace_tuner_session_config_free` frees the configuration, which can open more

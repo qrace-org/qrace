@@ -26,11 +26,13 @@ Future<void> main() async {
     final node = NodeConfig.fromFile('node_config.toml').toJson();
     final hardware = HardwareConfig.fromFile('hardware.json').toJson();
     final spi = SpiConfig.fromFile('spi_config.toml').toJson();
+    final limits = Limits.fromFile('limits.toml').toJson();
 
     expectSame(DeviceConfig.fromJson(device).toJson(), device);
     expectSame(NodeConfig.fromJson(node).toJson(), node);
     expectSame(HardwareConfig.fromJson(hardware).toJson(), hardware);
     expectSame(SpiConfig.fromJson(spi).toJson(), spi);
+    expectSame(Limits.fromJson(limits).toJson(), limits);
     expect((jsonDecode(spi) as Map).containsKey('q06_q07'));
   });
 

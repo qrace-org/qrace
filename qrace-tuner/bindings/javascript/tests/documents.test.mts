@@ -20,6 +20,7 @@ import {
   analyse,
   DeviceConfig,
   HardwareConfig,
+  Limits,
   NodeConfig,
   readDataset,
   TunerError,
@@ -32,11 +33,13 @@ test('each configuration reads its file, and what it writes', () => {
   const node = NodeConfig.fromFile('node_config.toml').toJson();
   const hardware = HardwareConfig.fromFile('hardware.json').toJson();
   const spi = SpiConfig.fromFile('spi_config.toml').toJson();
+  const limits = Limits.fromFile('limits.toml').toJson();
 
   assert.equal(DeviceConfig.fromJson(device).toJson(), device);
   assert.equal(NodeConfig.fromJson(node).toJson(), node);
   assert.equal(HardwareConfig.fromJson(hardware).toJson(), hardware);
   assert.equal(SpiConfig.fromJson(spi).toJson(), spi);
+  assert.equal(Limits.fromJson(limits).toJson(), limits);
 });
 
 test('a configuration with a mistake is refused, saying what it is', () => {

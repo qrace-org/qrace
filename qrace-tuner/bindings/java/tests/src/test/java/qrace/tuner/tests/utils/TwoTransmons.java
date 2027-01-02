@@ -62,10 +62,13 @@ public final class TwoTransmons implements AutoCloseable {
 
     /** Opens a session for two qubits and their coupler. */
     public Session openCouplerSession() throws IOException {
-        try (SpiConfig spiConfig = SpiConfig.fromFile(Path.of("spi_config.toml"))) {
-            return Session.open(getOptions(twin.clusterAddress(), "q06", "q07")
-                .withCouplers(List.of("q06_q07"), spiConfig, twin.rackAddresses().get("spi")));
-        }
+        return Session.open(getCouplerOptions());
+    }
+
+    /** What a session for two qubits and their coupler is opened with, on the twin. */
+    public SessionOptions getCouplerOptions() throws IOException {
+        return getOptions(twin.clusterAddress(), "q06", "q07").withCouplers(
+            List.of("q06_q07"), SpiConfig.fromFile(Path.of("spi_config.toml")), twin.rackAddresses().get("spi"));
     }
 
     @Override

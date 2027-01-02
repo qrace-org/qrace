@@ -417,6 +417,20 @@ static SEXP C_qrace_tuner_hardware_config_free(SEXP handle) {
     return R_NilValue;
 }
 
+static void free_QraceTunerLimits(SEXP owner) {
+    QraceTunerLimits *content = (QraceTunerLimits *)R_ExternalPtrAddr(owner);
+    R_ClearExternalPtr(owner);
+    qrace_tuner_limits_free(content);
+}
+
+static SEXP C_qrace_tuner_limits_free(SEXP handle) {
+    if (TYPEOF(handle) != EXTPTRSXP || R_ExternalPtrTag(handle) != Rf_install("QraceTunerLimits")) {
+        Rf_error("it must be a handle of the type QraceTunerLimits");
+    }
+    free_QraceTunerLimits(handle);
+    return R_NilValue;
+}
+
 static void free_QraceTunerNodeConfig(SEXP owner) {
     QraceTunerNodeConfig *content = (QraceTunerNodeConfig *)R_ExternalPtrAddr(owner);
     R_ClearExternalPtr(owner);
@@ -766,6 +780,38 @@ static SEXP C_qrace_tuner_hardware_config_to_json(SEXP config_value) {
     return result;
 }
 
+static SEXP C_qrace_tuner_limits_read(SEXP text_value, SEXP format_value) {
+    const char *text_native = read_text_or_null(text_value, "text");
+    QraceControlFormat format_native = read_QraceControlFormat(get_only(format_value, "format"), 0, "format");
+    QraceTunerLimits *limits_native = NULL;
+    SEXP limits_owner = PROTECT(make_owner("QraceTunerLimits", free_QraceTunerLimits));
+    QraceTunerStatus status = qrace_tuner_limits_read(text_native, format_native, &limits_native);
+    R_SetExternalPtrAddr(limits_owner, limits_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(limits_owner);
+    UNPROTECT(2);
+    return result;
+}
+
+static SEXP C_qrace_tuner_limits_to_json(SEXP limits_value) {
+    QraceTunerLimits *limits_native = read_handle(limits_value, "limits", "QraceTunerLimits");
+    char *json_native = NULL;
+    SEXP json_owner = PROTECT(make_owner("text", free_text));
+    QraceTunerStatus status = qrace_tuner_limits_to_json(limits_native, &json_native);
+    R_SetExternalPtrAddr(json_owner, json_native);
+    if (status != 0) {
+        UNPROTECT(1);
+        return make_failure(status);
+    }
+    SEXP result = PROTECT(make_text(json_native));
+    free_text(json_owner);
+    UNPROTECT(2);
+    return result;
+}
+
 static SEXP C_qrace_tuner_node_config_read(SEXP text_value, SEXP format_value) {
     const char *text_native = read_text_or_null(text_value, "text");
     QraceControlFormat format_native = read_QraceControlFormat(get_only(format_value, "format"), 0, "format");
@@ -953,6 +999,16 @@ static SEXP C_qrace_tuner_session_config_set_couplers(SEXP config_value, SEXP co
     return R_NilValue;
 }
 
+static SEXP C_qrace_tuner_session_config_set_limits(SEXP config_value, SEXP limits_value) {
+    QraceTunerSessionConfig *config_native = read_handle(config_value, "config", "QraceTunerSessionConfig");
+    QraceTunerLimits *limits_native = read_handle(limits_value, "limits", "QraceTunerLimits");
+    QraceTunerStatus status = qrace_tuner_session_config_set_limits(config_native, limits_native);
+    if (status != 0) {
+        return make_failure(status);
+    }
+    return R_NilValue;
+}
+
 static SEXP C_qrace_tuner_session_config_set_node_config(SEXP config_value, SEXP node_config_value) {
     QraceTunerSessionConfig *config_native = read_handle(config_value, "config", "QraceTunerSessionConfig");
     QraceTunerNodeConfig *node_config_native = read_handle(node_config_value, "node_config", "QraceTunerNodeConfig");
@@ -1131,6 +1187,7 @@ const R_CallMethodDef qrace_tuner_functions[] = {
     {"C_qrace_tuner_device_state_free", (DL_FUNC)&C_qrace_tuner_device_state_free, 1},
     {"C_qrace_tuner_fits_free", (DL_FUNC)&C_qrace_tuner_fits_free, 1},
     {"C_qrace_tuner_hardware_config_free", (DL_FUNC)&C_qrace_tuner_hardware_config_free, 1},
+    {"C_qrace_tuner_limits_free", (DL_FUNC)&C_qrace_tuner_limits_free, 1},
     {"C_qrace_tuner_node_config_free", (DL_FUNC)&C_qrace_tuner_node_config_free, 1},
     {"C_qrace_tuner_run_free", (DL_FUNC)&C_qrace_tuner_run_free, 1},
     {"C_qrace_tuner_close", (DL_FUNC)&C_qrace_tuner_close, 1},
@@ -1155,6 +1212,8 @@ const R_CallMethodDef qrace_tuner_functions[] = {
     {"C_qrace_tuner_get_device_state", (DL_FUNC)&C_qrace_tuner_get_device_state, 1},
     {"C_qrace_tuner_hardware_config_read", (DL_FUNC)&C_qrace_tuner_hardware_config_read, 2},
     {"C_qrace_tuner_hardware_config_to_json", (DL_FUNC)&C_qrace_tuner_hardware_config_to_json, 1},
+    {"C_qrace_tuner_limits_read", (DL_FUNC)&C_qrace_tuner_limits_read, 2},
+    {"C_qrace_tuner_limits_to_json", (DL_FUNC)&C_qrace_tuner_limits_to_json, 1},
     {"C_qrace_tuner_node_config_read", (DL_FUNC)&C_qrace_tuner_node_config_read, 2},
     {"C_qrace_tuner_node_config_to_json", (DL_FUNC)&C_qrace_tuner_node_config_to_json, 1},
     {"C_qrace_tuner_open", (DL_FUNC)&C_qrace_tuner_open, 1},
@@ -1168,6 +1227,7 @@ const R_CallMethodDef qrace_tuner_functions[] = {
     {"C_qrace_tuner_session_config_add_dependency", (DL_FUNC)&C_qrace_tuner_session_config_add_dependency, 3},
     {"C_qrace_tuner_session_config_new", (DL_FUNC)&C_qrace_tuner_session_config_new, 3},
     {"C_qrace_tuner_session_config_set_couplers", (DL_FUNC)&C_qrace_tuner_session_config_set_couplers, 2},
+    {"C_qrace_tuner_session_config_set_limits", (DL_FUNC)&C_qrace_tuner_session_config_set_limits, 2},
     {"C_qrace_tuner_session_config_set_node_config", (DL_FUNC)&C_qrace_tuner_session_config_set_node_config, 2},
     {"C_qrace_tuner_session_config_set_output", (DL_FUNC)&C_qrace_tuner_session_config_set_output, 2},
     {"C_qrace_tuner_session_config_set_spi", (DL_FUNC)&C_qrace_tuner_session_config_set_spi, 3},

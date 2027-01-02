@@ -25,6 +25,7 @@ from qrace.tuner._native import (
     DeviceState,
     ErrorKind,
     Event,
+    Limits,
     NodeConfig,
     SpiConfig,
     TunerError,
@@ -87,6 +88,7 @@ class Session:
         output: str | os.PathLike[str] | None = None,
         timeout: float | None = None,
         depends_on: Mapping[str, Sequence[str]] | None = None,
+        limits: Limits | None = None,
     ) -> Session:
         """Checks the configuration, connects to each cluster, and opens a session.
 
@@ -95,7 +97,8 @@ class Session:
         rack's serial port or `socket://HOST:PORT`, are given together, for couplers. `start` is an
         earlier session's device state; `output` the run's folder; `timeout`, in seconds, how long a
         cluster may take to answer, 60 if left out; `depends_on` the nodes each named node runs
-        after, in place of the graph's.
+        after, in place of the graph's; `limits` how far the session may go: without them
+        nothing is held back.
 
         Each is checked in Rust: a value of the wrong type is a `TypeError`, and one that cannot be
         used a `TunerError` of kind `ErrorKind.INVALID_INPUT`.
@@ -114,6 +117,7 @@ class Session:
                 output=output,
                 timeout=timeout,
                 depends_on=depends_on,
+                limits=limits,
             )
         )
 

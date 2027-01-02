@@ -161,6 +161,41 @@ private:
     generated::SpiConfig handle_;
 };
 
+/// How far a session may go. What is beyond a limit fails its node before it is played or set.
+class Limits {
+public:
+    /// Reads a file by the end of its name: `.json` or `.toml`.
+    static Limits from_file(const std::filesystem::path& path) {
+        const detail::Document document = detail::read_document(path);
+        return Limits(generated::limits_read(document.text, document.format));
+    }
+
+    /// Reads the text of a JSON file.
+    static Limits from_json(const std::string& text) {
+        return Limits(generated::limits_read(text, generated::QraceControlFormat::json));
+    }
+
+    /// Reads the text of a TOML file.
+    static Limits from_toml(const std::string& text) {
+        return Limits(generated::limits_read(text, generated::QraceControlFormat::toml));
+    }
+
+    /// Gives what was read as the text of JSON.
+    std::string to_json() const {
+        return generated::limits_to_json(handle_).value();
+    }
+
+    /// What the generated layer takes. A program has no use for it.
+    const generated::Limits& handle() const {
+        return handle_;
+    }
+
+private:
+    explicit Limits(generated::Limits handle) : handle_(std::move(handle)) {}
+
+    generated::Limits handle_;
+};
+
 /// What the nodes found of each qubit and coupler, and which of them it is calibrated for: tergite-tuner's
 /// `results.json`.
 class DeviceState {

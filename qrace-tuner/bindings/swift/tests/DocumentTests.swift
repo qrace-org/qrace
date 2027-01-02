@@ -24,11 +24,13 @@ struct DocumentTests {
         let node = try NodeConfig(contentsOfFile: "node_config.toml").toJSON()
         let hardware = try HardwareConfig(contentsOfFile: "hardware.json").toJSON()
         let spi = try SpiConfig(contentsOfFile: "spi_config.toml").toJSON()
+        let limits = try Limits(contentsOfFile: "limits.toml").toJSON()
 
         #expect(try DeviceConfig(json: device).toJSON() == device)
         #expect(try NodeConfig(json: node).toJSON() == node)
         #expect(try HardwareConfig(json: hardware).toJSON() == hardware)
         #expect(try SpiConfig(json: spi).toJSON() == spi)
+        #expect(try Limits(json: limits).toJSON() == limits)
         #expect(spi.contains("q06_q07"))
     }
 

@@ -18,6 +18,7 @@ use crate::Error;
 use crate::config::SessionConfig;
 use crate::state::{DeviceState, get_number, get_value};
 
+use super::limits::check_current;
 use super::{PARKING_CURRENT, Session};
 
 /// The SPI rack of the couplers, each DAC ramping as the SPI configuration says, and each coupler with a
@@ -84,6 +85,7 @@ fn get_parked(
                     dac.max_current
                 )));
             }
+            check_current(config.limits.as_ref(), coupler, current)?;
             parked.push((dac, current));
         }
     }

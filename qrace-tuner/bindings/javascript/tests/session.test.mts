@@ -11,7 +11,7 @@
 // that they have been altered from the originals.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -19,7 +19,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
-import { analyse, readDataset, type Session, SpiConfig } from '@qrace/tuner';
+import { analyse, Limits, type NodeRun, readDataset, type Session, type SessionOptions, SpiConfig } from '@qrace/tuner';
 import { openSession, useSession, useTwin } from './utils/two-transmons.mts';
 
 const RESONATOR = 'resonator_spectroscopy';
@@ -298,6 +298,7 @@ test('an argument that cannot be used is refused by its name', async () => {
     output: 3,
     timeout: 0,
     dependsOn: { t1: 't2' },
+    limits: {},
     qubit: 'q06',
   };
 
@@ -314,6 +315,20 @@ test('an argument that cannot be used is refused by its name', async () => {
     await assert.rejects(session.runNode(null as never), /node/);
     await assert.rejects(session.tune(RESONATOR, 'told' as never), /onProgress/);
   });
+});
+
+test('a program and a current beyond a limit fail before they are played or set', async () => {
+  const within = await runLimited('readout = 1.0', 'readout = 1.0', RESONATOR);
+
+  assert.equal(within.failures.size, 0);
+  await assert.rejects(runLimited('readout = 1.0', 'readout = 0.01', RESONATOR), {
+    kind: 'invalid input',
+    message: /max_amplitude/,
+  });
+  await assert.rejects(
+    runLimited('max_current = 3e-3', 'max_current = 1e-6', 'resonator_spectroscopy_vs_current'),
+    { kind: 'invalid input', message: /max_current/ },
+  );
 });
 
 test("a CZ is tuned, and the seed file of the backend holds it", async () => {
@@ -344,6 +359,12 @@ test('a node of couplers that runs alone is stopped at once', async () => {
   });
 });
 
+/** Runs a node on the chip's limits, with one of them replaced by a lower one. */
+async function runLimited(limit: string, lower: string, node: string): Promise<NodeRun> {
+  const limits = Limits.fromToml(readFileSync('limits.toml', 'utf8').replace(limit, lower));
+  return useCouplerSession((session) => session.runNode(node), { limits });
+}
+
 /** Gives a function a folder for what a session records, until the promise it returns is settled. */
 async function useOutput(use: (output: string) => Promise<void>): Promise<void> {
   const output = mkdtempSync(join(tmpdir(), 'qrace-tuner-'));
@@ -361,14 +382,18 @@ function findDatasets(output: string): string[] {
 }
 
 /** Gives a function a session with a coupler. */
-async function useCouplerSession(use: (session: Session) => Promise<void>): Promise<void> {
-  await useTwin(async (twin) => {
+async function useCouplerSession<T>(
+  use: (session: Session) => Promise<T>,
+  options: Partial<SessionOptions> = {},
+): Promise<T> {
+  return useTwin(async (twin) => {
     using session = await openSession(twin.clusterAddress, {
       qubits: ['q06', 'q07'],
       couplers: ['q06_q07'],
       spiConfig: SpiConfig.fromFile('spi_config.toml'),
       spiPort: twin.rackAddresses.get('spi')!,
+      ...options,
     });
-    await use(session);
+    return await use(session);
   });
 }

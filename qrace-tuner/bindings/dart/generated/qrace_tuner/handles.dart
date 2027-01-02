@@ -52,6 +52,13 @@ final class HardwareConfig extends NativeHandle {
   static final _finalizer = NativeFinalizer(library.lookup('qrace_tuner_hardware_config_free'));
 }
 
+/// How far a session may go, checked.
+final class Limits extends NativeHandle {
+  Limits(int address) : super(address, _finalizer, native.limitsFree, isShared: true);
+
+  static final _finalizer = NativeFinalizer(library.lookup('qrace_tuner_limits_free'));
+}
+
 /// tergite-tuner's `node_config.toml`, checked.
 final class NodeConfig extends NativeHandle {
   NodeConfig(int address) : super(address, _finalizer, native.nodeConfigFree, isShared: true);

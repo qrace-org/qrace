@@ -38,6 +38,7 @@ public final class SessionOptions implements Cloneable {
     private Path output;
     private long timeout = Duration.ofMinutes(1).toMillis();
     private Map<String, String[]> dependsOn = Map.of();
+    private Limits limits;
 
     /**
      * Leaves out what may be.
@@ -120,6 +121,13 @@ public final class SessionOptions implements Cloneable {
         return copy;
     }
 
+    /** The same options with how far the session may go. Nothing is held back without limits. */
+    public SessionOptions withLimits(Limits limits) {
+        SessionOptions copy = clone();
+        copy.limits = Objects.requireNonNull(limits, "limits");
+        return copy;
+    }
+
     /** The options as the library takes them. */
     QraceTunerSessionConfig write() {
         QraceTunerSessionConfig config =
@@ -139,6 +147,9 @@ public final class SessionOptions implements Cloneable {
         }
         if (output != null) {
             QraceTunerApi.sessionConfigSetOutput(config, output.toString());
+        }
+        if (limits != null) {
+            QraceTunerApi.sessionConfigSetLimits(config, limits.getHandle());
         }
         return config;
     }

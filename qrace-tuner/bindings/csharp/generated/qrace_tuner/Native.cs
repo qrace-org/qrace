@@ -103,6 +103,15 @@ internal static unsafe class Native
     internal static extern byte* qrace_tuner_last_error_message();
 
     [DllImport(Library, ExactSpelling = true)]
+    internal static extern void qrace_tuner_limits_free(nint @limits);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_tuner_limits_read(byte* @text, int @format, nint* @limits);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_tuner_limits_to_json(nint @limits, byte** @json);
+
+    [DllImport(Library, ExactSpelling = true)]
     internal static extern void qrace_tuner_node_config_free(nint @config);
 
     [DllImport(Library, ExactSpelling = true)]
@@ -149,6 +158,9 @@ internal static unsafe class Native
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_tuner_session_config_set_couplers(nint @config, byte** @couplers, nuint @coupler_count);
+
+    [DllImport(Library, ExactSpelling = true)]
+    internal static extern int qrace_tuner_session_config_set_limits(nint @config, nint @limits);
 
     [DllImport(Library, ExactSpelling = true)]
     internal static extern int qrace_tuner_session_config_set_node_config(nint @config, nint @node_config);

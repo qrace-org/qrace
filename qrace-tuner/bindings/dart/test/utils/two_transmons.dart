@@ -28,6 +28,7 @@ Future<Session> openSession(
   DeviceState? start,
   String? output,
   Duration timeout = const Duration(seconds: 60),
+  Limits? limits,
 }) {
   return Session.open(
     qubits: qubits,
@@ -41,6 +42,7 @@ Future<Session> openSession(
     start: start,
     output: output,
     timeout: timeout,
+    limits: limits,
   );
 }
 

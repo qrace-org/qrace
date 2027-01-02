@@ -264,7 +264,7 @@ pub(super) fn get_stride(plans: &[&Plan], count: usize) -> usize {
 
 /// Each qubit's record, two to a coupler. A qubit reads its coupler's values under `coupler`, such as
 /// `coupler:cz_pulse_frequency`, and its pair's under `control` and `target`.
-fn get_round_records(
+pub(in super::super) fn get_round_records(
     session: &Session,
     node: &Node,
     plans: &[&Plan],
@@ -287,7 +287,11 @@ fn get_round_records(
 }
 
 /// The node's search, or `None` where its strategy or its axis leaves the whole grid to measure.
-fn get_used_search(node: &Node, plans: &[&Plan], search: Option<Search>) -> Option<Search> {
+pub(in super::super) fn get_used_search(
+    node: &Node,
+    plans: &[&Plan],
+    search: Option<Search>,
+) -> Option<Search> {
     let search = search?;
     if plans[0].strategy == Strategy::Grid {
         return None;

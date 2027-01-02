@@ -22,6 +22,7 @@ class DocumentsTest < Minitest::Test
       NodeConfig => 'node_config.toml',
       HardwareConfig => 'hardware.json',
       SpiConfig => 'spi_config.toml',
+      Limits => 'limits.toml',
     }.each do |kind, file|
       written = kind.from_file(file).to_json
 

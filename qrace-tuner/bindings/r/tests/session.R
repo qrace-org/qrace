@@ -158,6 +158,38 @@ test("Wrong arguments are refused", {
   }
 })
 
+test("A program and a current beyond a limit fail before they are played or set", {
+  twin <- start_two_transmons()
+  run_limited <- function(limit, lower, node) {
+    text <- sub(limit, lower, paste(readLines("limits.toml"), collapse = "\n"), fixed = TRUE)
+    session <- open_session(
+      twin$cluster_address,
+      qubits = c("q06", "q07"),
+      couplers = "q06_q07",
+      spi_config = read_spi_config("spi_config.toml"),
+      spi_port = twin$rack_addresses[["spi"]],
+      limits = parse_limits(text, "toml")
+    )
+    on.exit(close(session))
+    session_run_node(session, node)
+  }
+
+  within <- run_limited("readout = 1.0", "readout = 1.0", resonator)
+  program <- get_error(run_limited("readout = 1.0", "readout = 0.01", resonator))
+  current <- get_error(
+    run_limited("max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current")
+  )
+
+  stopifnot(
+    length(within$failures) == 0,
+    is_tuner_error(program, "invalid_input"),
+    grepl("max_amplitude", conditionMessage(program), fixed = TRUE),
+    is_tuner_error(current, "invalid_input"),
+    grepl("max_current", conditionMessage(current), fixed = TRUE)
+  )
+  close(twin)
+})
+
 test("A CZ is tuned, and the seed file of the backend holds it", {
   twin <- start_two_transmons()
 

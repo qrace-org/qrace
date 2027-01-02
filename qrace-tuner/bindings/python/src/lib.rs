@@ -63,6 +63,7 @@ fn _native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("TunerError", module.py().get_type::<error::TunerError>())?;
     enums::add_enums(module)?;
     module.add_class::<documents::DeviceConfig>()?;
+    module.add_class::<documents::Limits>()?;
     module.add_class::<documents::NodeConfig>()?;
     module.add_class::<documents::SpiConfig>()?;
     module.add_class::<documents::DeviceState>()?;

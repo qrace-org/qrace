@@ -21,7 +21,7 @@ import {
   describe,
   refuse,
 } from './arguments.js';
-import { DeviceConfig, DeviceState, HardwareConfig, NodeConfig, SpiConfig } from './documents.js';
+import { DeviceConfig, DeviceState, HardwareConfig, Limits, NodeConfig, SpiConfig } from './documents.js';
 import type { TunerError } from './errors.js';
 import { native } from './native.js';
 import { type NodeRun, takeRun } from './run.js';
@@ -40,6 +40,7 @@ const OPTION_NAMES = [
   'output',
   'timeout',
   'dependsOn',
+  'limits',
 ];
 const DEFAULT_TIMEOUT = 60;
 /** What 32 bits count in milliseconds: 49 days. */
@@ -68,6 +69,8 @@ export interface SessionOptions {
   timeout?: number;
   /** The nodes that each node named here runs after, in place of its own. */
   dependsOn?: Readonly<Record<string, readonly string[]>>;
+  /** How far the session may go. Nothing is held back without them. */
+  limits?: Limits;
 }
 
 /** A node of a tune that starts, or that has run. */
@@ -245,6 +248,9 @@ function makeConfig(options: SessionOptions): QraceTunerSessionConfig {
   }
   if (options.output !== undefined) {
     native.sessionConfigSetOutput(config, checkText(options.output, 'output'));
+  }
+  if (options.limits !== undefined) {
+    native.sessionConfigSetLimits(config, checkInstance(options.limits, Limits, 'limits').handle);
   }
   return config;
 }

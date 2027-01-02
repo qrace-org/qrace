@@ -26,7 +26,7 @@ use pythonize::{depythonize, pythonize};
 use qrace_control::spirack::SpiConfig as RustSpiConfig;
 use qrace_tuner::{
     DeviceConfig as RustDeviceConfig, DeviceState as RustDeviceState, Error, Format,
-    NodeConfig as RustNodeConfig, parse_spi_config, read_spi_config,
+    Limits as RustLimits, NodeConfig as RustNodeConfig, parse_spi_config, read_spi_config,
 };
 
 use crate::enums::get_status;
@@ -148,6 +148,15 @@ document!(
     parse_spi_config,
     read_spi_config,
     "the SPI configuration",
+    {}
+);
+
+document!(
+    /// How far a session may go: what is beyond a limit fails its node before it is played or set.
+    Limits(RustLimits),
+    RustLimits::parse,
+    RustLimits::read,
+    "the limits",
     {}
 );
 

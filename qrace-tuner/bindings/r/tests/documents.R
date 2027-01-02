@@ -20,12 +20,14 @@ test("Each configuration reads its file, and what it writes", {
   node <- to_json(read_node_config("node_config.toml"))
   hardware <- to_json(read_hardware_config("hardware.json"))
   spi <- to_json(read_spi_config("spi_config.toml"))
+  limits <- to_json(read_limits("limits.toml"))
 
   stopifnot(
     identical(to_json(parse_device_config(device)), device),
     identical(to_json(parse_node_config(node)), node),
     identical(to_json(parse_hardware_config(hardware)), hardware),
     identical(to_json(parse_spi_config(spi)), spi),
+    identical(to_json(parse_limits(limits)), limits),
     grepl("q06_q07", spi, fixed = TRUE)
   )
 })

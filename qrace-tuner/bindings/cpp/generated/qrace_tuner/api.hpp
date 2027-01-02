@@ -229,6 +229,25 @@ inline std::optional<std::string> hardware_config_to_json(const HardwareConfig& 
     return take_text(json_native);
 }
 
+/// Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+/// configuration. Free them with `qrace_tuner_limits_free`.
+inline Limits limits_read(const std::optional<std::string>& text, QraceControlFormat format) {
+    Arena arena;
+    const auto text_native = to_native(text, arena);
+    const auto format_native = to_native(format, arena);
+    ::QraceTunerLimits* limits_native = nullptr;
+    check(::qrace_tuner_limits_read(text_native, format_native, &limits_native));
+    return Limits(limits_native);
+}
+
+/// Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+inline std::optional<std::string> limits_to_json(const Limits& limits) {
+    auto* limits_native = limits.get();
+    char* json_native = nullptr;
+    check(::qrace_tuner_limits_to_json(limits_native, &json_native));
+    return take_text(json_native);
+}
+
 /// Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
 /// configuration. Free it with `qrace_tuner_node_config_free`.
 inline NodeConfig node_config_read(const std::optional<std::string>& text, QraceControlFormat format) {
@@ -370,6 +389,13 @@ inline void session_config_set_couplers(
     const auto* couplers_native = copy_array(couplers, arena);
     const std::size_t coupler_count_native = get_length("coupler_count", {couplers.size()});
     check(::qrace_tuner_session_config_set_couplers(config_native, couplers_native, coupler_count_native));
+}
+
+/// Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+inline void session_config_set_limits(const SessionConfig& config, const Limits& limits) {
+    auto* config_native = config.get();
+    auto* limits_native = limits.get();
+    check(::qrace_tuner_session_config_set_limits(config_native, limits_native));
 }
 
 /// Sets how each node is run, in place of the defaults.

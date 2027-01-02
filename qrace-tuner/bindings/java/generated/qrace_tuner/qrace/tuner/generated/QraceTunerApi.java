@@ -263,6 +263,30 @@ public final class QraceTunerApi {
     }
 
     /**
+     * Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+     * configuration. Free them with `qrace_tuner_limits_free`.
+     */
+    public static QraceTunerLimits limitsRead(String text, QraceControlFormat format) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment limitsNative = arena.allocate(8L, 8L);
+            check(Native.qrace_tuner_limits_read(Memory.text(arena, text), format.value, limitsNative));
+            return new QraceTunerLimits(limitsNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
+     * Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+     */
+    public static String limitsToJson(QraceTunerLimits limits) {
+        try (Arena arena = Arena.ofConfined(); Memory.Uses uses = new Memory.Uses(limits)) {
+            MemorySegment limitsNative = uses.getPointer(limits);
+            MemorySegment jsonNative = arena.allocate(8L, 8L);
+            check(Native.qrace_tuner_limits_to_json(limitsNative, jsonNative));
+            return takeText(jsonNative.get(ADDRESS, 0));
+        }
+    }
+
+    /**
      * Reads a node configuration from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
      * configuration. Free it with `qrace_tuner_node_config_free`.
      */
@@ -432,6 +456,17 @@ public final class QraceTunerApi {
             }
             long couplerCountNative = Memory.length("coupler_count", couplers.length);
             check(Native.qrace_tuner_session_config_set_couplers(configNative, couplersNative, couplerCountNative));
+        }
+    }
+
+    /**
+     * Sets how far the session may go: what is beyond a limit fails its node before it is played or set.
+     */
+    public static void sessionConfigSetLimits(QraceTunerSessionConfig config, QraceTunerLimits limits) {
+        try (Memory.Uses uses = new Memory.Uses(config, limits)) {
+            MemorySegment configNative = uses.getPointer(config);
+            MemorySegment limitsNative = uses.getPointer(limits);
+            check(Native.qrace_tuner_session_config_set_limits(configNative, limitsNative));
         }
     }
 

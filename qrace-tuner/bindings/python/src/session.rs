@@ -26,7 +26,7 @@ use qrace_tuner::{
     Stopper,
 };
 
-use crate::documents::{DeviceConfig, DeviceState, NodeConfig, SpiConfig};
+use crate::documents::{DeviceConfig, DeviceState, Limits, NodeConfig, SpiConfig};
 use crate::error::{get_invalid_input_err, get_type_err, to_py_err};
 use crate::runs::{to_py_event, to_py_run, to_py_runs};
 
@@ -57,6 +57,7 @@ impl Session {
     #[pyo3(signature = (
         *, qubits, device_config, hardware_config, clusters, couplers=Vec::new(), node_config=None,
         spi_config=None, spi_port=None, start=None, output=None, timeout=None, depends_on=None,
+        limits=None,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn open(
@@ -73,6 +74,7 @@ impl Session {
         output: Option<PathBuf>,
         timeout: Option<f64>,
         depends_on: Option<BTreeMap<String, Vec<String>>>,
+        limits: Option<&Bound<'_, Limits>>,
     ) -> PyResult<Self> {
         let nodes = match node_config {
             Some(config) => config.get().inner.clone(),
@@ -91,6 +93,7 @@ impl Session {
             output,
             timeout: get_timeout(timeout)?,
             depends_on: depends_on.unwrap_or_default(),
+            limits: limits.map(|limits| limits.get().inner.clone()),
         };
         let session = py
             .detach(|| RustSession::open(config))

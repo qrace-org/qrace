@@ -20,7 +20,7 @@ use std::ffi::c_char;
 
 use qrace_control::qblox::HardwareConfig;
 use qrace_control::spirack::SpiConfig;
-use qrace_tuner::{DeviceConfig, DeviceState, Error, Format, NodeConfig, parse_spi_config};
+use qrace_tuner::{DeviceConfig, DeviceState, Error, Format, Limits, NodeConfig, parse_spi_config};
 use serde::Serialize;
 
 use crate::{QraceTunerStatus, clear_output, free, get, get_text, put, run, set_text};
@@ -47,6 +47,9 @@ pub struct QraceTunerSpiConfig(pub(crate) SpiConfig);
 
 /// A qblox-scheduler hardware configuration, checked as qrace-control checks it.
 pub struct QraceTunerHardwareConfig(pub(crate) HardwareConfig);
+
+/// How far a session may go, checked.
+pub struct QraceTunerLimits(pub(crate) Limits);
 
 /// The device state, as tergite-tuner's `results.json`: each element's values, and its status per node.
 pub struct QraceTunerDeviceState(pub(crate) DeviceState);
@@ -256,6 +259,55 @@ pub unsafe extern "C" fn qrace_tuner_hardware_config_to_json(
 pub unsafe extern "C" fn qrace_tuner_hardware_config_free(config: *mut QraceTunerHardwareConfig) {
     // SAFETY: as the caller guarantees.
     unsafe { free(config) }
+}
+
+/// Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device
+/// configuration. Free them with `qrace_tuner_limits_free`.
+///
+/// # Safety
+///
+/// As for `qrace_tuner_device_config_read`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_tuner_limits_read(
+    text: *const c_char,
+    format: QraceControlFormat,
+    limits: *mut *mut QraceTunerLimits,
+) -> QraceTunerStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe {
+        put(limits, "limits", || {
+            let format = get_format(format, "limits")?;
+            Ok(QraceTunerLimits(Limits::parse(
+                get_text(text, "text")?,
+                format,
+            )?))
+        })
+    }
+}
+
+/// Writes limits to `*json`. Free it with `qrace_tuner_free_string`.
+///
+/// # Safety
+///
+/// `limits` is a handle from `qrace_tuner_limits_read`, and `json` can be written to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_tuner_limits_to_json(
+    limits: *const QraceTunerLimits,
+    json: *mut *mut c_char,
+) -> QraceTunerStatus {
+    // SAFETY: as the caller guarantees.
+    unsafe { to_json(limits, "limits", json, |limits| &limits.0) }
+}
+
+/// Frees limits. Null is ignored.
+///
+/// # Safety
+///
+/// `limits` is null or a handle that was not freed before.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn qrace_tuner_limits_free(limits: *mut QraceTunerLimits) {
+    // SAFETY: as the caller guarantees.
+    unsafe { free(limits) }
 }
 
 /// Reads a device state from JSON, as a run's `results.json`, or TOML text, and checks it: its elements'

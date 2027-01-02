@@ -24,6 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Error;
+use crate::limits::Limits;
 use crate::state::{DeviceState, Record, get_number, get_value, merge};
 
 /// A coupler's field of the local oscillator, in Hz, of the mixer that brings its flux line's output down.
@@ -146,6 +147,8 @@ pub struct SessionConfig {
     pub timeout: Duration,
     /// The nodes each named node runs after, in place of those it runs after in the graph.
     pub depends_on: BTreeMap<String, Vec<String>>,
+    /// How far the session may go; without them, nothing is held back.
+    pub limits: Option<Limits>,
 }
 
 impl SessionConfig {

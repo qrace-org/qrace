@@ -23,6 +23,7 @@ let config = SessionConfig {
     clusters: BTreeMap::from([("cluster0".into(), "192.168.0.2".into())]),
     start: None,
     depends_on: BTreeMap::new(),
+    limits: None,
     output: Some("runs/today".into()),
     timeout: SessionConfig::DEFAULT_TIMEOUT,
 };
@@ -205,6 +206,7 @@ configuration may have a section for a caller's node.
 | `clusters` | The address of each cluster of the hardware configuration, by its name. |
 | `start` | An earlier run's results, laid over the device configuration. |
 | `depends_on` | Changes to what a node runs after, by its name: see [A caller's own nodes](#a-callers-own-nodes). |
+| `limits` | How far the session may go: see [Limits](#limits). Without them, nothing is held back. |
 | `output` | The run's folder. Nothing is written without one; an empty path is refused. |
 | `timeout` | How long a cluster may take to answer, and a program to run beyond how long it plays: a program of 1024 shots of 0.5 ms is waited for 0.5 s and the timeout. |
 
@@ -307,6 +309,60 @@ apart when:
 
 Both are settings of every node, in its `all` section, in hertz. tergite-tuner measures every qubit
 together.
+
+### Limits
+
+With `limits`, whoever hands out a chip says how far a session may go. Each program is checked after it is compiled and before
+it is played, and each current before it is set. What is beyond a limit fails its node with `InvalidInput`, and the error names
+the limit, the element and the value.
+
+```toml
+max_amplitude = { drive = 0.5, readout = 0.3, coupler = 0.5 }
+max_energy_per_shot = { drive = 1e-5, readout = 1e-4, coupler = 1e-5 }
+max_energy_per_run = { drive = 1e-2, readout = 1e-1, coupler = 1e-2 }
+max_frequency_offset = 100e6
+max_pulse_duration = 0.1
+max_samples_per_waveform = 16384
+max_capture_duration = 16e-6
+max_repetitions = 2000
+max_points = 5000
+max_run_duration = 600
+max_current = 2e-3
+
+[frequencies]
+"q06:mw-q06.01" = 4.8012e9
+"q06:mw-q06.12" = 4.5713e9
+"q06:res-q06.ro" = 6.5006e9
+"q06_q07:fl-q06_q07.cz" = 77.9e6
+```
+
+| Limit | Of what |
+| --- | --- |
+| `max_amplitude` | Each sample of a pulse, as a part of full scale, by kind: `drive`, `readout` or `coupler`. |
+| `max_energy_per_shot` | What one repetition of a program plays on a port, by kind: each sample's magnitude squared, times the nanosecond it lasts, added up, in s. |
+| `max_energy_per_run` | The same over all that one run of a node plays. |
+| `max_frequency_offset` | How far, in Hz, a frame may be from its frequency in `frequencies`. |
+| `max_pulse_duration` | How long, in s, one repetition of a program lasts, with its delays and resets. A node measures all its points in each repetition. |
+| `max_samples_per_waveform` | The samples of one pulse, one each nanosecond. |
+| `max_capture_duration` | How long, in s, one capture lasts. |
+| `max_repetitions` | The repetitions of a program. |
+| `max_points` | The points a node sweeps of a qubit or a coupler: those of its sweeps multiplied, and for a coupler by its currents. |
+| `max_run_duration` | How long, in s, the programs of one run of a node play together. The ramps of the currents are not in it. |
+| `max_current` | The current of each coupler, in A, either way. |
+| `frequencies` | What each frame is measured from, by its port and clock as the hardware configuration names them. |
+
+- **Every limit is given**, and one that is left out or misspelt is refused: it would hold nothing back. A kind without an
+  amplitude or an energy may not be played, and a frame that `frequencies` leaves out may not be used.
+- **A frequency is measured from the one in the limits**, and never from `start` or from what a node found. For a coupler behind a
+  mixer, that is the frequency its frame plays at, and not that of its CZ.
+- **A node is checked as a whole** before it starts: all its programs, for all its qubits and currents. A node that searches measures
+  only a part of them, so its `max_energy_per_run` and `max_run_duration` are checked as it goes, each program before it is
+  played. So is a program whose frequencies follow a qubit. The currents are put back when such a node fails.
+- **Currents** are checked wherever they come from: a sweep, a parking current that a node found, and those of `start` and of the
+  device configuration, which are set as the session opens. A coupler that is beyond the limit before its node starts is not
+  measured, as it would be put back there.
+- Two pulses that overlap on one port are refused, as their amplitudes add up, and so is anything but pulses and captures. What
+  only runs on a condition counts as played.
 
 ## The device state
 

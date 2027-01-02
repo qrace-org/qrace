@@ -29,11 +29,13 @@ inline std::vector<Test> document_tests() {
             const std::string node = NodeConfig::from_file("node_config.toml").to_json();
             const std::string hardware = HardwareConfig::from_file("hardware.json").to_json();
             const std::string spi = SpiConfig::from_file("spi_config.toml").to_json();
+            const std::string limits = Limits::from_file("limits.toml").to_json();
 
             require_equal(device, DeviceConfig::from_json(device).to_json());
             require_equal(node, NodeConfig::from_json(node).to_json());
             require_equal(hardware, HardwareConfig::from_json(hardware).to_json());
             require_equal(spi, SpiConfig::from_json(spi).to_json());
+            require_equal(limits, Limits::from_json(limits).to_json());
         }},
         {"a configuration with a mistake is refused, saying what it is", [] {
             const Error error = require_throws<Error>([] { DeviceConfig::from_toml("[device]\nnme = 'chip'"); });

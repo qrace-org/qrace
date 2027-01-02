@@ -28,6 +28,8 @@ from qrace.tuner import (
     ErrorKind,
     Event,
     Fit,
+    Limits,
+    NodeRun,
     Progress,
     Session,
     SpiConfig,
@@ -237,6 +239,7 @@ def test_a_stop_from_another_thread_ends_a_tune(open_session: Callable[..., Sess
         {"device_config": None},
         {"device_config": read("device_config.toml")},
         {"node_config": {}},
+        {"limits": {}},
         {"hardware_config": read("hardware.json")},
         {"hardware_config": {}},
         {"hardware_config": 5},
@@ -345,6 +348,31 @@ def test_a_coupler_s_crossings_are_found(open_session: Callable[..., Session], t
     assert variable.axes[0] == "dc_currentsq06_q07_q06"
     assert variable.values.shape[0] == len(run.dataset.axes[variable.axes[0]].values)
     assert nodes.count("resonator_spectroscopy_vs_current") == 2
+
+
+def test_a_program_and_a_current_beyond_a_limit_fail_before_they_are_played_or_set(
+    open_session: Callable[..., Session], twin
+) -> None:
+    def run_limited(limit: str, lower: str, node: str) -> NodeRun:
+        """Runs a node on the chip's limits, with one of them replaced by a lower one."""
+        with open_session(
+            qubits=["q06", "q07"],
+            couplers=["q06_q07"],
+            spi_config=SpiConfig.from_file(CHIP / "spi_config.toml"),
+            spi_port=twin.rack_addresses["spi"],
+            limits=Limits.from_toml(read("limits.toml").replace(limit, lower)),
+        ) as session:
+            return session.run_node(node)
+
+    within = run_limited("readout = 1.0", "readout = 1.0", "resonator_spectroscopy")
+    with pytest.raises(TunerError, match="max_amplitude") as program:
+        run_limited("readout = 1.0", "readout = 0.01", "resonator_spectroscopy")
+    with pytest.raises(TunerError, match="max_current") as current:
+        run_limited("max_current = 3e-3", "max_current = 1e-6", "resonator_spectroscopy_vs_current")
+
+    assert not within.failures
+    assert program.value.kind is ErrorKind.INVALID_INPUT
+    assert current.value.kind is ErrorKind.INVALID_INPUT
 
 
 def test_a_cz_is_tuned_and_the_seed_file_of_the_backend_holds_it(

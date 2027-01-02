@@ -21,10 +21,13 @@ use std::time::Duration;
 
 use qrace_control::qblox::HardwareConfig;
 use qrace_control::spirack::SpiConfig;
-use qrace_tuner::{DeviceConfig, NodeConfig, SessionConfig};
+use qrace_tuner::{DeviceConfig, Limits, NodeConfig, SessionConfig};
 use qrace_twin::{Emulators, Options, Twin};
 
+mod gate;
 mod snapshot;
+#[allow(unused_imports)] // only some tests close the connections
+pub use gate::Gate;
 #[allow(unused_imports)] // not every test checks a snapshot
 pub use snapshot::check_snapshot;
 
@@ -96,7 +99,13 @@ impl TestChip {
             output: None,
             timeout: TIMEOUT,
             depends_on: BTreeMap::new(),
+            limits: None,
         }
+    }
+
+    /// Limits wide enough for every node on the chip.
+    pub fn get_limits(&self) -> Limits {
+        Limits::read(&self.folder.join("limits.toml")).unwrap()
     }
 
     /// Where the qubit's resonator dips, its transmon at `level`, read out at `amplitude` of full scale: the

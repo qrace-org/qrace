@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -31,6 +33,13 @@ inline qrace::tuner::SessionOptions make_options() {
     qrace::tuner::SessionOptions options;
     options.node_config = qrace::tuner::NodeConfig::from_file("node_config.toml");
     return options;
+}
+
+/// The text of the chip's limits, with one of them replaced by a lower one.
+inline std::string read_limits(const std::string& limit, const std::string& lower) {
+    std::ifstream file("limits.toml");
+    std::string text{std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+    return text.replace(text.find(limit), limit.size(), lower);
 }
 
 /// Opens a session on a twin of the test chip.

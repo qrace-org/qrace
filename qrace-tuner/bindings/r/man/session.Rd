@@ -28,7 +28,7 @@
 session_open(
   qubits, device_config, hardware_config, clusters,
   node_config = NULL, couplers = character(), spi_config = NULL, spi_port = NULL,
-  start = NULL, output = NULL, timeout = 60, depends_on = list()
+  start = NULL, output = NULL, timeout = 60, depends_on = list(), limits = NULL
 )
 
 session_tune(session, target, on_progress = NULL)
@@ -51,6 +51,8 @@ session_device_file(session)
   \item{output}{The folder to write what is measured and found to.}
   \item{timeout}{How long a cluster may take to answer, and to run a program beyond how long it plays, in seconds.}
   \item{depends_on}{The nodes that a node runs after, by its name, in place of its own.}
+  \item{limits}{How far the session may go, as \code{\link{read_limits}} gives. What is beyond a limit fails its node
+    before it is played or set.}
   \item{session}{What \code{session_open} gave.}
   \item{target}{The node to run, after those it depends on.}
   \item{on_progress}{A function called as each node starts and as it ends, with a list of the \code{node}, its

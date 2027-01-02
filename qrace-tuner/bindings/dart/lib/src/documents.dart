@@ -101,6 +101,25 @@ final class SpiConfig extends Document<layer.SpiConfig> {
   String toJson() => layer.spiConfigToJson(_handle)!;
 }
 
+/// How far a session may go. What is beyond a limit fails its node before it is played or set.
+final class Limits extends Document<layer.Limits> {
+  Limits._(super.handle) : super._();
+
+  /// Reads a file whose name ends in `.json` or `.toml`.
+  factory Limits.fromFile(String path) => Limits._read(_getFormat(path), _readText(path));
+
+  factory Limits.fromJson(String text) => Limits._read(layer.QraceControlFormat.json, text);
+
+  factory Limits.fromToml(String text) => Limits._read(layer.QraceControlFormat.toml, text);
+
+  factory Limits._read(layer.QraceControlFormat format, String text) {
+    return Limits._(layer.limitsRead(text, format));
+  }
+
+  @override
+  String toJson() => layer.limitsToJson(_handle)!;
+}
+
 /// What the nodes found of each qubit and coupler, and which of them it is calibrated for: tergite-tuner's
 /// `results.json`.
 final class DeviceState extends Document<layer.DeviceState> {

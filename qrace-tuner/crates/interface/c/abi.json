@@ -356,6 +356,12 @@
       "is_shared": true
     },
     {
+      "name": "QraceTunerLimits",
+      "docs": "How far a session may go, checked.",
+      "free": "qrace_tuner_limits_free",
+      "is_shared": true
+    },
+    {
       "name": "QraceTunerNodeConfig",
       "docs": "tergite-tuner's `node_config.toml`, checked.",
       "free": "qrace_tuner_node_config_free",
@@ -922,6 +928,68 @@
       "parameters": []
     },
     {
+      "name": "qrace_tuner_limits_free",
+      "docs": "Frees limits. Null is ignored.",
+      "is_long": false,
+      "returns": "nothing",
+      "parameters": [
+        {
+          "name": "limits",
+          "type": {
+            "handle": "QraceTunerLimits"
+          },
+          "pass": "value"
+        }
+      ]
+    },
+    {
+      "name": "qrace_tuner_limits_read",
+      "docs": "Reads limits from TOML or JSON text, as `qrace_tuner_device_config_read` reads a device\nconfiguration. Free them with `qrace_tuner_limits_free`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "text",
+          "type": "text",
+          "pass": "value"
+        },
+        {
+          "name": "format",
+          "type": {
+            "enum": "QraceControlFormat"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "limits",
+          "type": {
+            "handle": "QraceTunerLimits"
+          },
+          "pass": "out"
+        }
+      ]
+    },
+    {
+      "name": "qrace_tuner_limits_to_json",
+      "docs": "Writes limits to `*json`. Free it with `qrace_tuner_free_string`.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "limits",
+          "type": {
+            "handle": "QraceTunerLimits"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "json",
+          "type": "owned_text",
+          "pass": "out"
+        }
+      ]
+    },
+    {
       "name": "qrace_tuner_node_config_free",
       "docs": "Frees a node configuration. Null is ignored.",
       "is_long": false,
@@ -1306,6 +1374,28 @@
           "name": "coupler_count",
           "type": "usize",
           "pass": "length"
+        }
+      ]
+    },
+    {
+      "name": "qrace_tuner_session_config_set_limits",
+      "docs": "Sets how far the session may go: what is beyond a limit fails its node before it is played or set.",
+      "is_long": false,
+      "returns": "status",
+      "parameters": [
+        {
+          "name": "config",
+          "type": {
+            "handle": "QraceTunerSessionConfig"
+          },
+          "pass": "value"
+        },
+        {
+          "name": "limits",
+          "type": {
+            "handle": "QraceTunerLimits"
+          },
+          "pass": "value"
         }
       ]
     },

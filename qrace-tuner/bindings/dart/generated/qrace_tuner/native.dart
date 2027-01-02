@@ -195,6 +195,21 @@ final lastErrorMessage = library.lookupFunction<
   Pointer<Char> Function()
 >('qrace_tuner_last_error_message');
 
+final limitsFree = library.lookupFunction<
+  Void Function(Pointer<Void>),
+  void Function(Pointer<Void>)
+>('qrace_tuner_limits_free');
+
+final limitsRead = library.lookupFunction<
+  Int32 Function(Pointer<Char>, Int32, Pointer<Pointer<Void>>),
+  int Function(Pointer<Char>, int, Pointer<Pointer<Void>>)
+>('qrace_tuner_limits_read');
+
+final limitsToJson = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>),
+  int Function(Pointer<Void>, Pointer<Pointer<Char>>)
+>('qrace_tuner_limits_to_json');
+
 final nodeConfigFree = library.lookupFunction<
   Void Function(Pointer<Void>),
   void Function(Pointer<Void>)
@@ -274,6 +289,11 @@ final sessionConfigSetCouplers = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Pointer<Char>>, Size),
   int Function(Pointer<Void>, Pointer<Pointer<Char>>, int)
 >('qrace_tuner_session_config_set_couplers');
+
+final sessionConfigSetLimits = library.lookupFunction<
+  Int32 Function(Pointer<Void>, Pointer<Void>),
+  int Function(Pointer<Void>, Pointer<Void>)
+>('qrace_tuner_session_config_set_limits');
 
 final sessionConfigSetNodeConfig = library.lookupFunction<
   Int32 Function(Pointer<Void>, Pointer<Void>),
