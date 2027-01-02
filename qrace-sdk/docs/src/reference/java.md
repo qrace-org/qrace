@@ -49,7 +49,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.qrace-org:qrace:2027.1.8")
+    implementation("io.github.qrace-org:qrace:2027.1.9")
 }
 ```
 

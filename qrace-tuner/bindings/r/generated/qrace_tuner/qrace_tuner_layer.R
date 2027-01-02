@@ -13,7 +13,7 @@
 # Generated from the abi.json of qrace_tuner by qrace-control-bindgen. Do not edit.
 
 # The version of the library this was generated from.
-QRACE_TUNER_VERSION <- "2027.1.8"
+QRACE_TUNER_VERSION <- "2027.1.9"
 
 # Gives back what a call gave, or stops if it failed.
 qrace_tuner_check <- function(result) {

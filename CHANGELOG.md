@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.9] - 2027-01-02
+
 ### Added
 
 - **qrace-control** in Rust: `qblox::get_pulse_samples` gives the samples that a pulse of a timed schedule plays.

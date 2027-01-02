@@ -488,10 +488,10 @@ final class QraceTwinLayer {
         }
     }
 
-    /** The functions of qrace_twin_ffi, version 2027.1.8. */
+    /** The functions of qrace_twin_ffi, version 2027.1.9. */
     public static final class QraceTwinApi {
         /** The version of the library this was generated from. */
-        public static final String VERSION = "2027.1.8";
+        public static final String VERSION = "2027.1.9";
 
         private QraceTwinApi() {
         }
@@ -564,7 +564,7 @@ final class QraceTwinLayer {
         }
 
         /**
-         * Writes the version of the library that is loaded to `*version`, as `2027.1.8`. It may be
+         * Writes the version of the library that is loaded to `*version`, as `2027.1.9`. It may be
          * another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
          */
         public static String getVersion() {

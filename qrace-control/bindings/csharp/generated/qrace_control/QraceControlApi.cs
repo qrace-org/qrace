@@ -20,11 +20,11 @@ namespace QraceControl.Generated;
 using System;
 using System.Runtime.InteropServices;
 
-/// <summary>The functions of qrace_control_ffi, version 2027.1.8.</summary>
+/// <summary>The functions of qrace_control_ffi, version 2027.1.9.</summary>
 internal static unsafe class QraceControlApi
 {
     /// <summary>The version of the library this was generated from.</summary>
-    public const string Version = "2027.1.8";
+    public const string Version = "2027.1.9";
 
     /// <summary>
     /// The most modules an SPI rack holds: they are at the addresses 1 to 15.
@@ -389,7 +389,7 @@ internal static unsafe class QraceControlApi
     }
 
     /// <summary>
-    /// Writes the version of the library that is loaded to `*version`, as `2027.1.8`. It may be
+    /// Writes the version of the library that is loaded to `*version`, as `2027.1.9`. It may be
     /// another than the one a program was compiled with. Free it with `qrace_control_free_string`.
     /// </summary>
     public static string? GetVersion()

@@ -26,7 +26,7 @@ export 'handles.dart';
 export 'structs.dart';
 
 /// The version of the library this was generated from.
-const version = '2027.1.8';
+const version = '2027.1.9';
 
 /// The most modules an SPI rack holds: they are at the addresses 1 to 15.
 const spiMaxModules = 15;
@@ -598,7 +598,7 @@ String? _deviceConfigToJson(int configAddress) {
   }
 }
 
-/// Writes the version of the library that is loaded to `*version`, as `2027.1.8`. It may be
+/// Writes the version of the library that is loaded to `*version`, as `2027.1.9`. It may be
 /// another than the one a program was compiled with. Free it with `qrace_control_free_string`.
 String? getVersion() {
   return runNow([], () => _getVersion());
