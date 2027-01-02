@@ -27,7 +27,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 ### The SDK
 
 - A build for the browser, and a page to try circuits on.
-- A language server for OpenQASM 3, for editors.
+- An extension for VS Code, which starts `qrace lsp` and colours a program.
 - Julia, MATLAB, PHP, Perl, Fortran and OCaml, each when someone needs it.
 - Simulators on a GPU and by tensor networks, error mitigation, QIR, and the servers of others.
 

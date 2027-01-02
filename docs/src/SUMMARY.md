@@ -24,6 +24,7 @@
     - [Sending jobs to a backend](sdk/reference/provider.md)
     - [Drawing](sdk/reference/drawing.md)
     - [The qrace command](sdk/reference/cli.md)
+    - [The language server](sdk/reference/language-server.md)
     - [C ABI](sdk/reference/c.md)
     - [JavaScript and TypeScript](sdk/reference/javascript.md)
     - [C#](sdk/reference/csharp.md)

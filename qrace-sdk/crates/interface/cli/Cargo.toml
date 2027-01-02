@@ -1,6 +1,6 @@
 [package]
 name = "qrace-sdk-cli"
-description = "The qrace command: draws, runs, fits and formats an OpenQASM 3 program, and calibrates a chip"
+description = "The qrace command: draws, runs, fits and formats an OpenQASM 3 program, helps an editor with it, and calibrates a chip"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,6 +15,7 @@ doc = false
 
 [dependencies]
 qrace = { workspace = true, features = ["tuner", "twin"] }
+qrace-language-server.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
 clap_mangen.workspace = true

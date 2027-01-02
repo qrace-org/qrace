@@ -14,6 +14,7 @@ qrace = { path = "crates/interface/rust", version = "2027.1.6" }
 qrace-ffi = { path = "crates/interface/c", version = "2027.1.6" }
 # Tests only.
 qrace-sdk-stand-in = { path = "crates/remote/stand-in", version = "2027.1.6" }
+qrace-language-server = { path = "crates/interface/language-server", version = "2027.1.6" }
 qrace-control = { path = "../qrace-control/crates/interface/rust", version = "2027.1.6" }
 qrace-twin = { path = "../qrace-control/crates/twin/twin", version = "2027.1.6" }
 # Signs requests, and is what rustls encrypts them with already.

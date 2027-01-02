@@ -26,7 +26,7 @@ use std::fmt;
 use crate::error::Result;
 use layout::Layout;
 
-use crate::qasm::ast::{Expression, Program, Statement};
+use crate::qasm::ast::{ClassicalType, Expression, Program, Statement};
 use crate::qasm::parser::parse;
 
 const INDENT: &str = "    ";
@@ -73,6 +73,14 @@ impl fmt::Display for Expression {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut printer = Printer::new();
         printer.write_expression(self);
+        formatter.write_str(&printer.text)
+    }
+}
+
+impl fmt::Display for ClassicalType {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut printer = Printer::new();
+        printer.write_type(self);
         formatter.write_str(&printer.text)
     }
 }

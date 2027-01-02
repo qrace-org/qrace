@@ -1,0 +1,17 @@
+[package]
+name = "qrace-language-server"
+description = "A language server for OpenQASM 3: what an editor asks about a program"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+qrace.workspace = true
+qrace-control.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

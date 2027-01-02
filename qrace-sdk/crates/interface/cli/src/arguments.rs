@@ -80,6 +80,13 @@ pub(crate) enum Command {
     /// Writes a program a statement a line, with its comments
     #[command(after_help = "Example:\n  qrace fmt bell.qasm --write")]
     Fmt(FmtArguments),
+    /// Serves an editor: finds mistakes, finishes words, and shows what a name is
+    #[command(after_help = "An editor starts it, and talks to it in the Language Server Protocol.")]
+    Lsp {
+        /// Talks over the standard input and output, as it always does. Editors may ask for it
+        #[arg(long, hide = true)]
+        stdio: bool,
+    },
     /// Calibrates a chip, and prints each node as it runs
     #[command(after_help = "Example:\n  qrace tuner examples/twin ramsey_correction --twin")]
     Tuner(TunerArguments),

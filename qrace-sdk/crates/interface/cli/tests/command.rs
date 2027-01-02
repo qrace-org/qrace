@@ -619,3 +619,41 @@ fn tuner_says_what_it_needs() {
     assert_eq!(without_coupler.status.code(), Some(1));
     assert!(get_stderr(&without_coupler).contains("name one with --coupler"));
 }
+
+#[test]
+fn lsp_answers_an_editor_until_it_says_to_end() {
+    let text = frame_message(
+        r#"{"jsonrpc":"2.0","method":"textDocument/didOpen","params":{"textDocument":{"uri":"file:///å.qasm","text":"h q;"}}}"#,
+    ) + &frame_message(r#"{"jsonrpc":"2.0","id":1,"method":"shutdown"}"#)
+        + &frame_message(r#"{"jsonrpc":"2.0","method":"exit"}"#)
+        + "what comes after the end is not read";
+
+    let output = pipe_into_qrace(&["lsp", "--stdio"], &text);
+
+    assert!(output.status.success(), "{}", get_stderr(&output));
+    let answers = get_stdout(&output);
+    assert!(answers.contains("there is no variable named 'q'"));
+    let last = r#"{"id":1,"jsonrpc":"2.0","result":null}"#;
+    assert!(answers.ends_with(&frame_message(last)), "{answers}");
+}
+
+#[test]
+fn lsp_ends_when_the_editor_is_gone_and_refuses_what_is_no_message() {
+    assert!(pipe_into_qrace(&["lsp"], "").status.success());
+
+    let end = frame_message(r#"{"jsonrpc":"2.0","method":"exit"}"#);
+    assert_eq!(pipe_into_qrace(&["lsp"], &end).status.code(), Some(1));
+
+    let output = pipe_into_qrace(&["lsp"], "Content-Type: json\r\n\r\n{}");
+
+    assert!(!output.status.success());
+    assert_eq!(
+        get_stderr(&output),
+        "error: a message has no Content-Length\n"
+    );
+}
+
+/// A message as an editor sends it, with its length in bytes before it.
+fn frame_message(message: &str) -> String {
+    format!("Content-Length: {}\r\n\r\n{message}", message.len())
+}

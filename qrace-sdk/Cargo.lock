@@ -1388,6 +1388,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "qrace-language-server"
+version = "2027.1.6"
+dependencies = [
+ "qrace",
+ "qrace-control",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "qrace-node"
 version = "2027.1.6"
 dependencies = [
@@ -1407,6 +1417,7 @@ dependencies = [
  "clap_mangen",
  "ctrlc",
  "qrace",
+ "qrace-language-server",
  "tempfile",
 ]
 

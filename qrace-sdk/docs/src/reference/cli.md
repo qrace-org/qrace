@@ -1,6 +1,7 @@
 # The qrace command
 
-`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, and calibrates a chip.
+`qrace` draws, runs, fits to a device and formats an OpenQASM 3 program from a terminal, helps an editor with one, and
+calibrates a chip.
 
 The [Python wheel](python.md) installs it, and so does Rust:
 
@@ -8,7 +9,7 @@ The [Python wheel](python.md) installs it, and so does Rust:
 cargo install --path crates/interface/cli
 ```
 
-Each command but `qrace tuner` takes the file of a program, or `-` to read what is piped in:
+Each command but `qrace lsp` and `qrace tuner` takes the file of a program, or `-` to read what is piped in:
 
 ```bash
 cat examples/bell.qasm | qrace draw -
@@ -137,6 +138,11 @@ qrace fmt examples/bell.qasm
 
 Several files may be given. If one has a mistake, none is written, and each that has one is named. An OpenQASM 2 program is written back as OpenQASM 3.
 Lines end as on Linux and macOS, also where they ended as on Windows.
+
+## qrace lsp
+
+Serves an editor: finds the mistakes in a program, finishes words, and shows what a name is. An editor starts it, as [the
+language server](language-server.md) says, and it ends with the editor.
 
 ## qrace tuner
 
