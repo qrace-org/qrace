@@ -63,6 +63,29 @@ target_link_libraries(bell PRIVATE qrace::qrace)
 The program finds the library in the unpacked folder when it runs. The program above is
 `bindings/cpp/examples/bell.cpp`.
 
+### In a notebook
+
+A Jupyter notebook, with a kernel for C++17, is told where the unpacked folder is before a cell has `#include <qrace.hpp>`. The
+library ends in `.dylib` on macOS. With xeus-cling, that is a cell of its own:
+
+```c++
+#pragma cling add_include_path("<the unpacked folder>/include")
+#pragma cling load("<the unpacked folder>/lib/libqrace_ffi.so")
+```
+
+With xeus-cpp, set `CPLUS_INCLUDE_PATH=<the unpacked folder>/include` before Jupyter is started, and load the library:
+
+```c++
+#include <CppInterOp/CppInterOp.h>
+Cpp::LoadLibrary("<the unpacked folder>/lib/libqrace_ffi.so");
+```
+
+A circuit at the end of a cell is [shown as SVG](drawing.md#in-a-notebook) by xeus-cling. In xeus-cpp, include
+`<xcpp/xdisplay.hpp>` and call `xcpp::display(circuit)`.
+
+On Linux on arm64, take xeus-cpp, and add `"-mno-outline-atomics"` to the `argv` in the kernel's `kernel.json`, without which it
+finds no atomic operations. xeus-cling 0.13 of conda-forge does not start there.
+
 ## Circuits
 
 [Circuits](circuit.md) says what each method does. In C++ they are:

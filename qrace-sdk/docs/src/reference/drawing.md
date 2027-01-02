@@ -191,7 +191,7 @@ circuit
 | R | IRkernel |
 | Ruby | IRuby |
 | Go | gophernotes |
-| C++ | xeus-cling, and xeus-cpp with `xcpp::display(circuit)` of `<xcpp/xdisplay.hpp>` |
+| C++ | xeus-cling or xeus-cpp, [set up for qrace](cpp.md#in-a-notebook) |
 | JavaScript | Deno |
 
 It has the default options. For others, and in other notebooks, give the text of the drawing to what the notebook shows an
