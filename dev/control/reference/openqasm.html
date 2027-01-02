@@ -38,7 +38,7 @@
             const path_to_root = "../../";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "../../searchindex-4c1da8af.js";
+            window.path_to_searchindex_js = "../../searchindex-4f96d748.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="../../toc-3ad0d1ad.js"></script>
@@ -856,6 +856,7 @@ included as.</p>
 <ul>
 <li>A file may include files, at most 64 deep, and may start with <code>OPENQASM 3;</code>. One that includes
 itself, directly or through another, is <code>InvalidInput</code>.</li>
+<li>A program and its files include files at most 100 times together. More is <code>Unsupported</code>.</li>
 <li>An <code>include</code> is at the top of a program or of a file, not in a block.</li>
 <li>What a file declares is declared in the program: a gate, a constant, a subroutine, a calibration.
 A file that is included twice declares everything twice, which is <code>InvalidInput</code>: there is no
