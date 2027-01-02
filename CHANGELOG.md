@@ -5,6 +5,11 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+### Added
+
+- **qrace-control** and **qrace-sdk** in Rust compile to WebAssembly, without the serial port of an SPI rack and without `Provider`.
+  Simulations there take a `seed`, as those without one may repeat.
+
 ## [2027.1.6] - 2027-01-02
 
 ### Added

@@ -59,7 +59,8 @@ impl Random {
 
 /// A seed that differs from run to run, for a caller that gives none.
 pub(crate) fn get_fresh_seed() -> u64 {
-    // The standard library seeds each `RandomState` from the operating system.
+    // The standard library seeds each `RandomState` from the operating system. WebAssembly has
+    // none, and there the seed may be the same in every page.
     RandomState::new().build_hasher().finish()
 }
 

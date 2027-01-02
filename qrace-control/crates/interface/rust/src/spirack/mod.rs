@@ -35,6 +35,8 @@ mod controller;
 mod dac;
 mod module;
 mod rack;
+#[cfg(not(target_family = "wasm"))]
+mod serial_port;
 
 pub use config::{SpiConfig, SpiDac};
 pub use controller::Stream;

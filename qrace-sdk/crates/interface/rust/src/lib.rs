@@ -41,6 +41,7 @@ mod circuit;
 mod diagram;
 pub mod evaluator;
 mod observables;
+#[cfg(not(target_family = "wasm"))]
 mod remote;
 mod simulator;
 mod transpiler;
@@ -66,6 +67,7 @@ pub use qrace_control::{Error, ErrorKind, Position, Result};
 pub use qrace_tuner as tuner;
 #[cfg(feature = "twin")]
 pub use qrace_twin as twin;
+#[cfg(not(target_family = "wasm"))]
 pub use remote::{
     Backend, Booking, BookingRules, Job, JobData, JobResult, JobStatus, MeasLevel, MeasReturnType,
     Measurement, Project, Provider, Request, RequestStatus, RunOptions,

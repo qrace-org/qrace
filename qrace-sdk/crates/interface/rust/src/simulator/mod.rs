@@ -49,6 +49,7 @@ mod statevector;
 mod turns;
 
 pub use counts::Counts;
+#[cfg(not(target_family = "wasm"))]
 pub(crate) use counts::get_key;
 pub(crate) use expectation::{estimate_expectation_value, get_expectation_value};
 pub(crate) use gradient::get_gradient;

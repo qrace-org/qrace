@@ -16,12 +16,15 @@ twin = ["control", "dep:qrace-twin"]
 tuner = ["control", "dep:qrace-tuner"]
 
 [dependencies]
-aws-lc-rs.workspace = true
-base64.workspace = true
 num-complex.workspace = true
 qrace-control.workspace = true
 qrace-tuner = { path = "../../../../qrace-tuner/crates/tuner", version = "2027.1.6", optional = true }
 qrace-twin = { workspace = true, optional = true }
+
+# What sends circuits to a quantum computer, which WebAssembly has no sockets for.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+aws-lc-rs.workspace = true
+base64.workspace = true
 rustls-pki-types.workspace = true
 serde.workspace = true
 # What was measured is read once it is known whether it is bits or points.

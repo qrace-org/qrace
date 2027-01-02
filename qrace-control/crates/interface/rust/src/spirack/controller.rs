@@ -14,16 +14,13 @@
 
 use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-#[cfg(unix)]
-use std::os::fd::{AsFd, BorrowedFd};
 use std::time::Duration;
 
 use crate::error::{Error, ErrorKind, Result};
+#[cfg(not(target_family = "wasm"))]
+use crate::spirack::serial_port::open_serial_port;
 use crate::timeouts::TimedStream;
-use serial2::SerialPort;
 
-/// The controller is a USB device, which has no baud rate; this is what the reference asks for.
-const BAUD_RATE: u32 = 9600;
 const CONTROLLER: u8 = 0;
 const MAX_VERSION_LENGTH: usize = 256;
 /// What the port of a rack on a TCP socket starts with, as in pyserial: the rest is
@@ -57,65 +54,6 @@ pub trait Stream: Read + Write + Send {}
 // Every type with those abilities is a stream, without saying so.
 impl<T: Read + Write + Send> Stream for T {}
 
-/// A serial port that is kept to one connection, as a stream.
-struct Port(SerialPort);
-
-impl Port {
-    /// Keeps the port to this connection: two that write to a rack at once garble each other's
-    /// bytes, and the rack takes what is left as values to set.
-    #[cfg(unix)]
-    fn lock(port: SerialPort) -> io::Result<Self> {
-        use rustix::fs::{FlockOperation, flock};
-
-        // A lock stops another connection of this library and any program that asks for one. The
-        // terminal's own exclusive mode stops others where the system keeps to it, which a
-        // pseudo-terminal on macOS does not.
-        flock(&port, FlockOperation::NonBlockingLockExclusive)?;
-        rustix::termios::ioctl_tiocexcl(&port)?;
-        Ok(Self(port))
-    }
-
-    /// Windows opens a serial port for one program at a time.
-    #[cfg(not(unix))]
-    fn lock(port: SerialPort) -> io::Result<Self> {
-        Ok(Self(port))
-    }
-}
-
-// Linux keeps a port exclusive after this connection if another program has it open too.
-#[cfg(unix)]
-impl Drop for Port {
-    fn drop(&mut self) {
-        let _ = rustix::termios::ioctl_tiocnxcl(&self.0);
-    }
-}
-
-impl Read for Port {
-    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.0.read(buffer)
-    }
-}
-
-impl Write for Port {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.write(bytes)
-    }
-
-    /// A write goes to the port at once. Waiting until it has left the computer would have no
-    /// end if nothing takes it, and the timeout is for that.
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-// What waits for a port asks the system about it by its descriptor.
-#[cfg(unix)]
-impl AsFd for Port {
-    fn as_fd(&self) -> BorrowedFd<'_> {
-        self.0.as_fd()
-    }
-}
-
 /// A chip in the rack, and how the controller clocks data to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Chip {
@@ -139,29 +77,7 @@ impl Controller {
         if let Some(address) = port.strip_prefix(SOCKET_PREFIX) {
             return Self::open_socket(port, address, timeout);
         }
-        Self::open_serial(port, timeout)
-    }
-
-    /// Opens a serial port, keeps it to this connection, and empties it.
-    fn open_serial(port: &str, timeout: Duration) -> Result<Self> {
-        let to_error = |error: io::Error| {
-            Error::new(
-                ErrorKind::Connection,
-                format!("cannot open the serial port '{port}': {error}"),
-            )
-        };
-        let to_open_error = |error: io::Error| match error.kind() {
-            io::ErrorKind::ResourceBusy => to_lock_error(port, &error),
-            _ => to_error(error),
-        };
-        let serial_port = SerialPort::open(port, BAUD_RATE).map_err(to_open_error)?;
-        let mut locked_port =
-            Port::lock(serial_port).map_err(|error| to_lock_error(port, &error))?;
-        locked_port.0.set_read_timeout(timeout).map_err(to_error)?;
-        locked_port.0.set_write_timeout(timeout).map_err(to_error)?;
-        // What an earlier program left unread is not an answer to this one.
-        locked_port.0.discard_buffers().map_err(to_error)?;
-        Ok(Self::new(Box::new(TimedStream::new(locked_port, timeout))))
+        Ok(Self::new(open_serial_port(port, timeout)?))
     }
 
     /// Connects to a rack that is on a TCP socket, as an emulated one may be.
@@ -305,14 +221,13 @@ impl Controller {
     }
 }
 
-/// The error for a serial port that another connection has.
-fn to_lock_error(port: &str, error: &io::Error) -> Error {
-    Error::new(
-        ErrorKind::Connection,
-        format!(
-            "the serial port '{port}' is in use: {error}; a rack takes one connection at a time"
-        ),
-    )
+/// WebAssembly has no serial ports.
+#[cfg(target_family = "wasm")]
+fn open_serial_port(port: &str, _timeout: Duration) -> Result<Box<dyn Stream>> {
+    Err(Error::new(
+        ErrorKind::Unsupported,
+        format!("'{port}' is not opened: there are no serial ports in WebAssembly"),
+    ))
 }
 
 /// The error for bytes that could not be sent to the rack.
