@@ -20,7 +20,7 @@ require_relative 'structs'
 
 module QraceTwinLayer
   # The version of the library this was generated from.
-  VERSION = '2027.1.6'
+  VERSION = '2027.1.7'
 
   # Raises the error of a call, if it failed.
   def self.check(status)
@@ -100,7 +100,7 @@ module QraceTwinLayer
     end
   end
 
-  # Writes the version of the library that is loaded to `*version`, as `2027.1.6`. It may be
+  # Writes the version of the library that is loaded to `*version`, as `2027.1.7`. It may be
   # another than the one a program was compiled with. Free it with `qrace_twin_free_string`.
   def self.get_version
     call([]) do |arena|

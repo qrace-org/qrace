@@ -12,7 +12,7 @@
 
 name: qrace
 description: Builds, draws, simulates and runs quantum circuits with Qiskit's names, and fits them to a device.
-version: 2027.1.6
+version: 2027.1.7
 homepage: https://qrace-org.github.io/qrace
 repository: https://github.com/qrace-org/qrace
 

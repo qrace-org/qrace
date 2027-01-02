@@ -20,7 +20,7 @@ require_relative 'structs'
 
 module QraceControlLayer
   # The version of the library this was generated from.
-  VERSION = '2027.1.6'
+  VERSION = '2027.1.7'
 
   # The most modules an SPI rack holds: they are at the addresses 1 to 15.
   SPI_MAX_MODULES = 15
@@ -382,7 +382,7 @@ module QraceControlLayer
     end
   end
 
-  # Writes the version of the library that is loaded to `*version`, as `2027.1.6`. It may be
+  # Writes the version of the library that is loaded to `*version`, as `2027.1.7`. It may be
   # another than the one a program was compiled with. Free it with `qrace_control_free_string`.
   def self.get_version
     call([]) do |arena|

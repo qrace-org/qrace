@@ -13,7 +13,7 @@
 
   <PropertyGroup>
     <PackageId>Qrace.Control</PackageId>
-    <Version>2027.1.6</Version>
+    <Version>2027.1.7</Version>
     <Authors>Chalmers Next Labs AB</Authors>
     <Description>OpenQASM 3 programs compiled for Qblox clusters, and run on them.</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

@@ -1,6 +1,6 @@
 {
   "name": "@qrace/control",
-  "version": "2027.1.6",
+  "version": "2027.1.7",
   "publishConfig": {
     "access": "public"
   },

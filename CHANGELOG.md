@@ -5,6 +5,8 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ## [Unreleased]
 
+## [2027.1.7] - 2027-01-02
+
 ### Added
 
 - **qrace-sdk**: `qrace lsp` serves an editor: it finds the mistakes in an OpenQASM 3 program, finishes words, shows how a name is

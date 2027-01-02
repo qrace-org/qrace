@@ -20,7 +20,7 @@ require_relative 'structs'
 
 module QraceLayer
   # The version of the library this was generated from.
-  VERSION = '2027.1.6'
+  VERSION = '2027.1.7'
 
   # Raises the error of a call, if it failed.
   def self.check(status)
@@ -567,7 +567,7 @@ module QraceLayer
     end
   end
 
-  # The version of the library that is loaded, as `2027.1.6`. It may be another than the one a
+  # The version of the library that is loaded, as `2027.1.7`. It may be another than the one a
   # program was compiled with.
   #
   # On success `*version` is text to free with `qrace_free_string`; on failure it is null.

@@ -52,7 +52,7 @@ public sealed class ProviderTests(StandIn standIn) : IClassFixture<StandIn>, IDi
         Assert.Equal([true, false], backends.Select(backend => backend.IsOnline));
         var simulator = backends[0];
         Assert.Equal((3, true), (simulator.NumQubits, simulator.IsSimulator));
-        Assert.Equal(("2027.1.6", "Three qubits in a row"), (simulator.Version, simulator.Description));
+        Assert.Equal(("2027.1.7", "Three qubits in a row"), (simulator.Version, simulator.Description));
     }
 
     [Fact]
