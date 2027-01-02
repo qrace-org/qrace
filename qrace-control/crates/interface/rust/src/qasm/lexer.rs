@@ -127,6 +127,8 @@ pub(crate) enum TokenKind {
     StringLiteral,
     RemainingLineContent,
     CalibrationBlock,
+    /// The rest of a line that no token starts. Its text is what is wrong with it.
+    Unreadable,
     Eof,
 }
 
@@ -310,6 +312,18 @@ pub(crate) fn get_tokens(text: &str) -> Result<Vec<Token>> {
     Ok(read_program(text)?.tokens)
 }
 
+/// Does as [`get_tokens`], with a line as `Unreadable` from where no token can be read.
+pub(crate) fn get_readable_tokens(text: &str) -> Vec<Token> {
+    let mut lexer = Lexer::of_program(text);
+    while lexer.index < lexer.characters.len() {
+        if let Err(error) = lexer.read_next() {
+            lexer.skip_line(error.message);
+        }
+    }
+    lexer.add_end();
+    lexer.tokens
+}
+
 /// The tokens and the comments of a program, with those of its calibrations in place of their
 /// bodies.
 pub(crate) fn get_tokens_and_comments(text: &str) -> Result<(Vec<Token>, Vec<Comment>)> {
@@ -371,33 +385,12 @@ fn get_qubit_number(token: &Token) -> u64 {
 }
 
 fn read_program(text: &str) -> Result<Lexer> {
-    // A byte order mark, which some editors start a file with, is not part of the program.
-    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
-    read_whole(text, Position { line: 1, column: 0 }, false)
+    Lexer::of_program(text).read_to_end()
 }
 
 /// Reads a whole program or the body of a calibration into tokens, and an end.
 fn read_whole(text: &str, start: Position, is_pulse: bool) -> Result<Lexer> {
-    let mut lexer = Lexer {
-        characters: text.chars().collect(),
-        index: 0,
-        position: start,
-        mode: Mode::Default,
-        is_pulse,
-        tokens: Vec::new(),
-        comments: Vec::new(),
-    };
-    while lexer.index < lexer.characters.len() {
-        lexer.read_next()?;
-    }
-    let end = lexer.position;
-    lexer.tokens.push(Token {
-        kind: TokenKind::Eof,
-        text: String::new(),
-        start: end,
-        end,
-    });
-    Ok(lexer)
+    Lexer::new(text, start, is_pulse).read_to_end()
 }
 
 /// Where the lexer is in a text, and the tokens and comments read so far.
@@ -414,6 +407,41 @@ struct Lexer {
 }
 
 impl Lexer {
+    fn of_program(text: &str) -> Self {
+        // A byte order mark, which some editors start a file with, is not part of the program.
+        let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+        Self::new(text, Position { line: 1, column: 0 }, false)
+    }
+
+    fn new(text: &str, start: Position, is_pulse: bool) -> Self {
+        Self {
+            characters: text.chars().collect(),
+            index: 0,
+            position: start,
+            mode: Mode::Default,
+            is_pulse,
+            tokens: Vec::new(),
+            comments: Vec::new(),
+        }
+    }
+
+    fn read_to_end(mut self) -> Result<Self> {
+        while self.index < self.characters.len() {
+            self.read_next()?;
+        }
+        self.add_end();
+        Ok(self)
+    }
+
+    fn add_end(&mut self) {
+        self.tokens.push(Token {
+            kind: TokenKind::Eof,
+            text: String::new(),
+            start: self.position,
+            end: self.position,
+        });
+    }
+
     /// Reads one token, or skips one stretch of blanks or one comment.
     fn read_next(&mut self) -> Result<()> {
         match self.mode {
@@ -725,6 +753,20 @@ impl Lexer {
         self.push(TokenKind::StringLiteral, inside + 2);
         self.mode = Mode::Default;
         Ok(())
+    }
+
+    /// Makes what is left of the line one token that says what is wrong with it.
+    fn skip_line(&mut self, message: String) {
+        let start = self.position;
+        let length = self.count_while(0, |character| character != '\n');
+        self.advance(length);
+        self.tokens.push(Token {
+            kind: TokenKind::Unreadable,
+            text: message,
+            start,
+            end: self.position,
+        });
+        self.mode = Mode::Default;
     }
 
     /// Reads what is left of a line as one token, from its first character that is not blank.

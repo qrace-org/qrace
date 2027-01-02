@@ -15,7 +15,7 @@
 //! [`parse`] turns the text of a program into a [syntax tree](ast) of the same shape as the one
 //! `openqasm3`, the Python reference parser, gives for it. A tree is written back as text with
 //! `to_string`, as are a statement and an expression. [`format`] writes a program anew with its
-//! comments, which a tree has none of.
+//! comments, which a tree has none of. [`parse_partly`] is for a text that is still being written.
 
 pub mod ast;
 mod lexer;
@@ -25,5 +25,5 @@ mod printer;
 
 pub use ast::Program;
 pub use lexer::get_highest_hardware_qubit;
-pub use parser::parse;
+pub use parser::{Unparsed, parse, parse_partly};
 pub use printer::format;

@@ -52,6 +52,8 @@ impl Parser {
             depth: self.depth,
             end: "the end of the calibration",
             is_pulse: true,
+            is_partial: false,
+            unparsed: Vec::new(),
         };
         let mut statements = Vec::new();
         while body.kind() != TokenKind::Eof {

@@ -1229,6 +1229,9 @@ let tree = qrace_control::qasm::parse("qubit q;h q;")?;
 assert_eq!(tree.to_string(), "qubit q;\nh q;\n");
 ```
 
+`qasm::parse_partly` reads a text that is still being written. It gives the tree of the statements that parse, and for
+each of the others where it is and what is wrong with it. The body of a calibration is one of them as a whole.
+
 In a calibration the keyword of an annotation ends at its first dot, as the reference has it:
 `@qrace.clock q0.ro` is the keyword `qrace` and the command `.clock q0.ro` there, and the
 keyword `qrace.clock` and the command `q0.ro` anywhere else.

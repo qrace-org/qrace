@@ -13,6 +13,7 @@
 //! OpenQASM 3: programs read, and written again.
 
 mod parse;
+mod parse_partly;
 mod print;
 mod reference_trees;
 mod utils;

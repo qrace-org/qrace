@@ -15,6 +15,7 @@
 mod calibrations;
 mod declarations;
 mod flow;
+mod partial;
 mod quantum;
 
 use crate::error::Result;
@@ -45,10 +46,16 @@ impl Parser {
 
     /// `{ statements }`
     fn parse_scope(&mut self) -> Result<Vec<Statement>> {
+        let start = self.index;
+        let num_unparsed = self.unparsed.len();
         self.expect(TokenKind::LBrace, "'{'")?;
         let mut statements = Vec::new();
         while !matches!(self.kind(), TokenKind::RBrace | TokenKind::Eof) {
-            statements.push(self.parse_statement_or_scope()?);
+            self.parse_next(&mut statements)?;
+        }
+        if self.is_partial && self.kind() == TokenKind::Eof {
+            self.pass_over_unclosed(start, num_unparsed);
+            return Ok(statements);
         }
         self.expect(TokenKind::RBrace, "'}'")?;
         Ok(statements)

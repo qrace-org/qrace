@@ -7,6 +7,7 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 
 ### Added
 
+- **qrace-control** in Rust: `qasm::parse_partly` reads the statements that parse, and says what is wrong with each of the others.
 - **qrace-control** and **qrace-sdk** in Rust compile to WebAssembly, without the serial port of an SPI rack and without `Provider`.
   Simulations there take a `seed`, as those without one may repeat.
 

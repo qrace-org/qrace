@@ -22,7 +22,9 @@ mod types;
 use crate::error::{Error, ErrorKind, Result};
 
 use crate::qasm::ast::{Identifier, Program, Span};
-use crate::qasm::lexer::{Token, TokenKind, get_error_at, get_shown_position, get_tokens};
+use crate::qasm::lexer::{
+    Token, TokenKind, get_error_at, get_readable_tokens, get_shown_position, get_tokens,
+};
 
 /// How deep statements and expressions may nest. It keeps the parser, and whoever walks the
 /// tree after it, within a small stack: a wrapper may call from a thread with 512 KiB, and at
@@ -36,15 +38,32 @@ const LONGEST_QUOTE: usize = 24;
 /// An error is `InvalidInput` and starts with its line and column, `Unsupported` for a version
 /// other than 3.0 and 3.1.
 pub fn parse(text: &str) -> Result<Program> {
-    let mut parser = Parser {
-        tokens: get_tokens(text)?,
-        index: 0,
-        contexts: vec![Context::new(Base::Program)],
-        depth: 0,
-        end: "the end of the program",
-        is_pulse: false,
-    };
-    parser.parse_program()
+    Parser::of_program(get_tokens(text)?).parse_program()
+}
+
+/// Parses what it can of a program, as an editor needs while it is being typed: the statements
+/// that parse, and those that do not. [`parse`] takes a program if none is left unparsed.
+pub fn parse_partly(text: &str) -> (Program, Vec<Unparsed>) {
+    let mut parser = Parser::of_program(get_readable_tokens(text));
+    parser.is_partial = true;
+    let program = parser.parse_program().unwrap_or_else(|error| {
+        let span = parser.get_program_span();
+        parser.unparsed.push(Unparsed { span, error });
+        Program {
+            span,
+            statements: Vec::new(),
+            version: None,
+        }
+    });
+    (program, parser.unparsed)
+}
+
+/// A statement that does not parse.
+#[derive(Debug, Clone)]
+pub struct Unparsed {
+    /// From its start to where the next statement is taken to start.
+    pub span: Span,
+    pub error: Error,
 }
 
 /// The tokens of a program, and where in them and in the tree the parser is.
@@ -59,9 +78,13 @@ struct Parser {
     end: &'static str,
     /// Whether this is the body of a calibration, which is in OpenPulse.
     is_pulse: bool,
+    /// Whether a statement that does not parse is passed over, and added to `unparsed`.
+    is_partial: bool,
+    unparsed: Vec<Unparsed>,
 }
 
 /// What some statements are only allowed in, or out of.
+#[derive(Clone, Copy)]
 struct Context {
     base: Base,
     /// How many bodies, of an `if`, a loop, a box or a definition, the parser is inside.
@@ -92,11 +115,31 @@ impl Context {
 }
 
 impl Parser {
+    fn of_program(tokens: Vec<Token>) -> Self {
+        Self {
+            tokens,
+            index: 0,
+            contexts: vec![Context::new(Base::Program)],
+            depth: 0,
+            end: "the end of the program",
+            is_pulse: false,
+            is_partial: false,
+            unparsed: Vec::new(),
+        }
+    }
+
     fn parse_program(&mut self) -> Result<Program> {
-        let version = self.parse_version()?;
+        let version = match self.parse_version() {
+            Ok(version) => version,
+            Err(error) if self.is_partial && error.kind != ErrorKind::Unsupported => {
+                self.pass_over(0, error);
+                None
+            }
+            Err(error) => return Err(error),
+        };
         let mut statements = Vec::new();
         while self.kind() != TokenKind::Eof {
-            statements.push(self.parse_statement_or_scope()?);
+            self.parse_next(&mut statements)?;
         }
         Ok(Program {
             span: self.get_program_span(),
@@ -190,6 +233,9 @@ impl Parser {
     /// An error that says what was expected where this token is.
     fn get_unexpected(&self, what: &str) -> Error {
         let token = &self.tokens[self.index];
+        if token.kind == TokenKind::Unreadable {
+            return get_error_at(token.start, &token.text);
+        }
         let found = self.quote_token(token);
         get_error_at(token.start, &format!("expected {what}, found {found}"))
     }
