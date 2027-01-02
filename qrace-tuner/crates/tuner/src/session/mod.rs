@@ -49,7 +49,7 @@ use crate::nodes::Graph;
 use crate::state::{DeviceState, Record};
 use crate::{Error, Fits};
 
-use self::limits::Usage;
+use self::limits::{Usage, check_hardware};
 use self::rack::connect_rack;
 use self::records::get_records;
 use self::setup::{
@@ -106,6 +106,7 @@ impl Session {
         check_qubits(&config)?;
         check_couplers(&config)?;
         check_clusters(&config)?;
+        check_hardware(&config)?;
         set_depends_on(&mut graph, &config)?;
         check_node_sections(&config, &graph)?;
         let state = get_start_state(&config);

@@ -80,9 +80,10 @@ impl Session {
                 records: get_part(records, group),
                 couplers: Vec::new(),
                 currents: 1,
+                is_searched: false,
             });
         }
-        self.check_grids(node, &grids, false)
+        self.check_grids(node, &grids)
     }
 
     /// The node's `max_zz` and `min_detuning`, from its all section.

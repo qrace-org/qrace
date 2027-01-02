@@ -17,6 +17,7 @@ mod utils;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
+use qrace_control::qblox::HardwareConfig;
 use qrace_control::spirack::{ModuleType, SpiRack};
 use qrace_tuner::fit::{Dataset, Fit};
 use qrace_tuner::limits::{FrameKind, Limits};
@@ -188,6 +189,74 @@ fn a_swept_current_beyond_the_limit_fails_its_node_before_it_is_set() {
     );
 
     check_refusal(&error, &["max_current", COUPLER, "0.0022 A"]);
+}
+
+#[test]
+fn a_program_of_a_coupler_s_node_beyond_a_limit_fails_it_before_a_current_is_set() {
+    let error = refuse(
+        "resonator_spectroscopy_vs_current",
+        &["q06", "q07"],
+        |limits| {
+            limits.max_amplitude.insert(FrameKind::Readout, 0.05);
+        },
+    );
+
+    check_refusal(&error, &["max_amplitude", ":res", "0.1"]);
+}
+
+/// A DAC rounds a current down, so that one at the lower limit is a part of a step beyond it.
+#[test]
+fn a_coupler_parked_at_the_lower_limit_is_measured_and_put_back() {
+    let chip = start_chip(CHIP);
+    let mut config = get_config(&chip, &["q06", "q07"], |limits| limits.max_current = 2.2e-3);
+    let parked = json!({"parking_current": -2.2e-3});
+    let mut state = DeviceState::default();
+    (state.couplers).insert(COUPLER.into(), parked.as_object().unwrap().clone());
+    config.start = Some(state);
+    let mut session = Session::open(config).unwrap();
+
+    session
+        .run_node("resonator_spectroscopy_vs_current")
+        .unwrap();
+
+    drop(session);
+    let current = get_current(&chip);
+    assert!((-2.2004e-3..=-2.2e-3).contains(&current), "{current}");
+}
+
+/// They are made after a program is checked.
+#[test]
+fn corrections_that_change_what_is_played_are_refused_with_limits() {
+    let chip = start_chip(CHIP);
+    let frame = "q06:res-q06.ro";
+    let cases = [
+        ("crosstalk", json!({frame: {frame: 0.5}})),
+        (
+            "distortion_corrections",
+            json!({frame: {"filter_func": "scipy.signal.lfilter", "input_var_name": "x",
+                "kwargs": {"b": [3.0], "a": [1.0]}}}),
+        ),
+        (
+            "sequencer_options",
+            json!({frame: {"init_offset_awg_path_I": 0.5}}),
+        ),
+        ("latency_corrections", json!({"q06:mw-q06.12": 20e-9})),
+    ];
+    for (option, value) in cases {
+        let mut hardware: Value = serde_json::from_str(&chip.read("hardware.json")).unwrap();
+        hardware["hardware_options"][option] = value;
+        let hardware = HardwareConfig::from_json(&hardware.to_string()).unwrap();
+        let mut config = get_config(&chip, &["q06"], |_| ());
+        config.hardware = hardware.clone();
+
+        let error = Session::open(config).err().unwrap();
+
+        check_refusal(&error, &["a session with limits may not have"]);
+        let mut without = get_config(&chip, &["q06"], |_| ());
+        without.hardware = hardware;
+        without.limits = None;
+        assert!(Session::open(without).is_ok(), "{option}");
+    }
 }
 
 /// The points of a coupler are those of its qubits at each of its currents.

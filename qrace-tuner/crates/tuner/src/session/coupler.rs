@@ -21,7 +21,7 @@ use crate::nodes::{Node, Search, Strategy};
 use crate::state::{Record, get_value};
 
 use super::datasets::{DatasetElement, get_coupler_dataset};
-use super::limits::{Grid, check_current};
+use super::limits::{Grid, check_current, check_found_current};
 use super::node::analyse_elements;
 use super::search::{get_every, get_round_records, get_used_search};
 use super::stop::lock;
@@ -186,7 +186,8 @@ impl Session {
         })
     }
 
-    /// That what the rounds measure is within the limits: of a search, every point that it may choose.
+    /// That what the rounds measure is within the limits: of a search, every point that it may choose, but for the
+    /// frequencies that follow a qubit, which are known only as it goes.
     fn check_rounds(
         &mut self,
         node: &Node,
@@ -194,11 +195,12 @@ impl Session {
         rounds: &[Vec<usize>],
         search: Option<Search>,
     ) -> Result<(), Error> {
+        if self.config.limits.is_none() {
+            return Ok(());
+        }
         let mut grids = Vec::new();
-        let mut is_searched = false;
         for round in rounds {
             let plans: Vec<&Plan> = round.iter().map(|index| &plans[*index]).collect();
-            is_searched |= get_used_search(node, &plans, search).is_some();
             let couplers = plans.iter();
             grids.push(Grid {
                 records: get_round_records(self, node, &plans)?,
@@ -206,20 +208,18 @@ impl Session {
                     .map(|plan| (plan.coupler.clone(), plan.record.clone()))
                     .collect(),
                 currents: plans[0].currents.len(),
+                is_searched: get_used_search(node, &plans, search).is_some(),
             });
         }
-        self.check_grids(node, &grids, is_searched)?;
+        self.check_grids(node, &grids)?;
         self.check_found_currents(plans)
     }
 
     /// That each coupler is within the limits now, as it is put back where it was once it is measured.
     fn check_found_currents(&mut self, plans: &[Plan]) -> Result<(), Error> {
-        if self.config.limits.is_none() {
-            return Ok(());
-        }
         let currents = self.read_currents(&plans.iter().collect::<Vec<&Plan>>())?;
         for (plan, current) in plans.iter().zip(currents) {
-            check_current(self.config.limits.as_ref(), &plan.coupler, current)?;
+            check_found_current(self.config.limits.as_ref(), &plan.coupler, current)?;
         }
         Ok(())
     }

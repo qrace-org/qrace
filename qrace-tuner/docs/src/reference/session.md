@@ -359,10 +359,15 @@ max_current = 2e-3
   only a part of them, so its `max_energy_per_run` and `max_run_duration` are checked as it goes, each program before it is
   played. So is a program whose frequencies follow a qubit. The currents are put back when such a node fails.
 - **Currents** are checked wherever they come from: a sweep, a parking current that a node found, and those of `start` and of the
-  device configuration, which are set as the session opens. A coupler that is beyond the limit before its node starts is not
-  measured, as it would be put back there.
-- Two pulses that overlap on one port are refused, as their amplitudes add up, and so is anything but pulses and captures. What
-  only runs on a condition counts as played.
+  device configuration, which are set as the session opens. A DAC rounds a current to one of its steps, so that it may be up to
+  0.4 µA beyond the limit. A coupler that is further beyond it before its node starts is not measured, as it would be put back
+  there.
+- **The hardware configuration may not change what is checked.** A session with limits is not opened if it has `crosstalk`,
+  `distortion_corrections`, an `init_offset_awg_path_I` or `init_offset_awg_path_Q`, or `latency_corrections` that differ on one
+  port. An amplitude is a part of full scale: what a mixer correction or an attenuation makes of it is not in the limits, and
+  the DC offsets of `mixer_corrections` are put out as they are given.
+- Two pulses that overlap on one port are refused, as their amplitudes add up, and so is anything but pulses and captures. Ports
+  that share an output are each checked by themselves. What only runs on a condition counts as played.
 
 ## The device state
 

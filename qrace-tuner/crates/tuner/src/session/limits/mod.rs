@@ -13,17 +13,22 @@
 //! Holding what a node plays and sets to the limits of its session.
 //!
 //! `program` checks one compiled program. Here is what spans several: a node's whole grid before any of it is
-//! played, what its run has come to so far, and its currents.
+//! played, what its run has come to so far, and its currents. `hardware` refuses the corrections that would change
+//! a program once it is checked.
 
+mod hardware;
 mod program;
 
 use std::collections::BTreeMap;
+
+use qrace_control::spirack::Span;
 
 use crate::Error;
 use crate::limits::{FrameKind, Limits};
 use crate::nodes::Node;
 use crate::state::Record;
 
+pub(super) use self::hardware::check_hardware;
 pub(super) use self::program::check_program;
 
 use super::Session;
@@ -47,6 +52,8 @@ pub(super) struct Grid {
     pub(super) records: Vec<(String, Record)>,
     pub(super) couplers: Vec<(String, Record)>,
     pub(super) currents: usize,
+    /// Whether a search chooses which of its points to measure, as it goes.
+    pub(super) is_searched: bool,
 }
 
 impl Usage {
@@ -78,14 +85,9 @@ impl Usage {
 }
 
 impl Session {
-    /// That all of a node's `grids` is within the limits, before any of it is played. A node that searches
-    /// measures a part of its grid, so what its run comes to is then known only as it goes.
-    pub(super) fn check_grids(
-        &mut self,
-        node: &Node,
-        grids: &[Grid],
-        is_searched: bool,
-    ) -> Result<(), Error> {
+    /// That all of a node's `grids` is within the limits, before any of it is played. Of one that is searched only a
+    /// part is measured, so what that comes to is known only as it goes.
+    pub(super) fn check_grids(&mut self, node: &Node, grids: &[Grid]) -> Result<(), Error> {
         let Some(limits) = self.config.limits.clone() else {
             return Ok(());
         };
@@ -94,10 +96,9 @@ impl Session {
             let sweeps = get_sweeps(node, &grid.records, &self.config)?;
             check_points(&limits, grid, get_point_count(&sweeps))?;
             let prepared = self.prepare(node, &grid.records, &grid.couplers, None)?;
-            usage.add(&prepared, grid.currents);
-        }
-        if is_searched {
-            return Ok(());
+            if !grid.is_searched {
+                usage.add(&prepared, grid.currents);
+            }
         }
         usage.check(&limits)
     }
@@ -140,6 +141,20 @@ pub(super) fn check_current(
         "A",
         &format!("the current of {coupler}"),
     )
+}
+
+/// That a coupler that is at `current` may be put back there, where the session has limits.
+pub(super) fn check_found_current(
+    limits: Option<&Limits>,
+    coupler: &str,
+    current: f64,
+) -> Result<(), Error> {
+    // A DAC that was set to the limit itself may be up to a step beyond it, as it rounds down.
+    let step = Span::RangeMaxBi.get_stepsize();
+    if limits.is_some_and(|limits| current.abs() <= limits.max_current + step) {
+        return Ok(());
+    }
+    check_current(limits, coupler, current)
 }
 
 /// That a grid has no more points, over its currents, than the limits allow.

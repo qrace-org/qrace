@@ -184,6 +184,7 @@ impl Shot<'_> {
         }
     }
 
+    /// Widens the range of frequencies that a clock has by `frequency`.
     fn add_frequency(&mut self, clock: &str, frequency: f64) {
         let ends = self
             .frequencies

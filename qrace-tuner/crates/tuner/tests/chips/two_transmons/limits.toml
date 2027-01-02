@@ -1,4 +1,4 @@
-# The limits of a session on this chip: wide enough for every node with the configurations beside this file.
+# The limits of a session on this chip, wide enough for what the tests run with them.
 max_amplitude = { drive = 1.0, readout = 1.0, coupler = 1.0 }
 max_energy_per_shot = { drive = 1e-2, readout = 1e-2, coupler = 1e-2 }
 max_energy_per_run = { drive = 100.0, readout = 100.0, coupler = 100.0 }
