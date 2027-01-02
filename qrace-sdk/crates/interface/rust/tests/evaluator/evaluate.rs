@@ -489,10 +489,6 @@ fn what_a_program_may_not_say_is_invalid() {
             "'a' is an array, and has a value at each index",
         ),
         (
-            "qubit q; for int i in q { }",
-            "a loop is over a range, a set or an array",
-        ),
-        (
             "qubit q; delay[1] q;",
             "a duration is needed here, as 100ns is",
         ),
@@ -706,6 +702,10 @@ fn what_is_not_evaluated_yet_is_unsupported_and_says_so() {
         (
             "qubit q; delay[10dt] q;",
             "a duration in steps of a device, dt, is not evaluated yet",
+        ),
+        (
+            "bit[2] c; for bit b in c[0:1] { }",
+            "a loop over what is no range, set or array is not evaluated yet",
         ),
         ("stretch s;", "a variable of this type is not evaluated yet"),
         (

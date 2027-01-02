@@ -16,6 +16,7 @@ it. How the parts work today is in the design of each: [SDK](./qrace-sdk/docs/sr
 
 - Durations in `dt`, `stretch` and `durationof`, which depend on the device, but for those of a gate or a `box`.
 - Integers of more than 64 bits.
+- A `for` over the bits of a register.
 
 ## Later
 

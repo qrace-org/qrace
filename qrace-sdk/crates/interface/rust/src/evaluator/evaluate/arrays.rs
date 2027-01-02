@@ -69,8 +69,7 @@ impl Evaluator<'_> {
     /// The values that a `for` loop over an array, or over a part of one, runs through.
     pub(super) fn get_loop_array(&mut self, array: &Expression) -> Result<Vec<Value>> {
         let Some(array_values) = self.find_array(array)? else {
-            let message = "a loop is over a range, a set or an array";
-            return Err(get_invalid(array.span, message));
+            return refuse(array.span, "a loop over what is no range, set or array");
         };
         if array_values.sizes.len() != 1 {
             let message = "a loop is over an array of one dimension";

@@ -11,6 +11,10 @@ and versions are `{year}.{month}.{patch}`. An entry starts with the component it
 - **qrace-control** and **qrace-sdk** in Rust compile to WebAssembly, without the serial port of an SPI rack and without `Provider`.
   Simulations there take a `seed`, as those without one may repeat.
 
+### Fixed
+
+- **qrace-sdk**: a `for` over bits is refused as what is not evaluated yet, and no longer as a mistake.
+
 ## [2027.1.6] - 2027-01-02
 
 ### Added
